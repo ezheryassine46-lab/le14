@@ -1,6 +1,6 @@
 import bgTrack from "../assets/andriih-elegant-elegant-music-630207.mp3";
 
-const TARGET_VOLUME = 0.28; // صوت هادئ في الخلفية بلا ما يغطي على صوت الإشعارات
+const TARGET_VOLUME = 0.28;
 
 let audio = null;
 let fadeTimer = null;
@@ -42,14 +42,18 @@ function getAudio() {
   return audio;
 }
 
-function fadeVolume(el, toVolume, durationMs = 900, onDone) {
+function clearFade() {
   if (fadeTimer) {
     clearInterval(fadeTimer);
     fadeTimer = null;
   }
+}
+
+function fadeVolume(el, toVolume, durationMs = 900, onDone) {
+  clearFade();
   const startVolume = el.volume;
   const diff = toVolume - startVolume;
-  const steps = 20;
+  const steps = 18;
   const stepTime = Math.max(15, Math.floor(durationMs / steps));
   let currentStep = 0;
 
@@ -59,24 +63,58 @@ function fadeVolume(el, toVolume, durationMs = 900, onDone) {
     el.volume = Math.min(1, Math.max(0, startVolume + diff * progress));
 
     if (progress >= 1) {
-      clearInterval(fadeTimer);
-      fadeTimer = null;
+      clearFade();
       if (onDone) onDone();
     }
   }, stepTime);
 }
 
+export function pauseBgMusicImmediately() {
+  clearFade();
+  isPlaying = false;
+  notifyListeners();
+
+  if (audio) {
+    try {
+      audio.volume = 0;
+      audio.pause();
+    } catch {
+      // Ignore audio pause error
+    }
+  }
+
+  if (typeof navigator !== "undefined" && "mediaSession" in navigator) {
+    try {
+      navigator.mediaSession.playbackState = "paused";
+    } catch {
+      // Ignore mediaSession error
+    }
+  }
+}
+
 export function startBgMusic() {
   if (isMuted) return;
+  if (typeof document !== "undefined" && document.visibilityState === "hidden") {
+    return;
+  }
+
   const el = getAudio();
   if (!el) return;
-
   if (!el.paused && isPlaying) return;
 
   el.play()
     .then(() => {
+      if (typeof document !== "undefined" && document.visibilityState === "hidden") {
+        pauseBgMusicImmediately();
+        return;
+      }
       isPlaying = true;
-      fadeVolume(el, TARGET_VOLUME, 1200);
+      if (typeof navigator !== "undefined" && "mediaSession" in navigator) {
+        try {
+          navigator.mediaSession.playbackState = "playing";
+        } catch {}
+      }
+      fadeVolume(el, TARGET_VOLUME, 1000);
       notifyListeners();
     })
     .catch(() => {
@@ -86,22 +124,14 @@ export function startBgMusic() {
 }
 
 export function stopBgMusic() {
-  const el = getAudio();
-  isPlaying = false;
-  notifyListeners();
-
-  if (!el || el.paused) return;
-
-  fadeVolume(el, 0, 450, () => {
-    el.pause();
-  });
+  pauseBgMusicImmediately();
 }
 
 export function toggleBgMusic() {
   if (isPlaying && !isMuted) {
     isMuted = true;
     localStorage.setItem("le14_music_muted", "true");
-    stopBgMusic();
+    pauseBgMusicImmediately();
   } else {
     isMuted = false;
     localStorage.setItem("le14_music_muted", "false");
@@ -116,7 +146,7 @@ export function initBgMusicAutoStart() {
   autoStartBound = true;
 
   const tryStart = () => {
-    if (!isMuted && !isPlaying) {
+    if (!isMuted && !isPlaying && document.visibilityState === "visible") {
       startBgMusic();
     }
     if (isPlaying || isMuted) {
@@ -129,10 +159,18 @@ export function initBgMusicAutoStart() {
   window.addEventListener("touchstart", tryStart, true);
 
   document.addEventListener("visibilitychange", () => {
-    if (document.hidden) {
-      if (isPlaying) stopBgMusic();
+    if (document.hidden || document.visibilityState !== "visible") {
+      pauseBgMusicImmediately();
     } else if (!isMuted) {
       startBgMusic();
+    }
+  });
+
+  window.addEventListener("pagehide", pauseBgMusicImmediately);
+  document.addEventListener("freeze", pauseBgMusicImmediately);
+  window.addEventListener("blur", () => {
+    if (document.hidden) {
+      pauseBgMusicImmediately();
     }
   });
 }

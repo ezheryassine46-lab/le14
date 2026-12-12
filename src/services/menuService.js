@@ -1,149 +1,177 @@
+import { initializeApp, getApps, getApp } from "firebase/app";
 import {
+  getDatabase,
   ref,
-  onValue,
-  set,
   push,
+  set,
   update,
-  get,
   remove,
-  query,
-  orderByChild,
-  startAt
+  onValue
 } from "firebase/database";
-import { db } from "../lib/firebase";
-import { INITIAL_MENU_DATA } from "../data/initialMenu";
 
-const MENU_CACHE_KEY = "le14_menu_cache_v2";
+const firebaseConfig = {
+  apiKey: "AIzaSyAcRW0IXK1kDnUtqdaiwY3T-y3RbubdY-k",
+  authDomain: "cafe-le-14.firebaseapp.com",
+  databaseURL: "https://cafe-le-14-default-rtdb.europe-west1.firebasedatabase.app",
+  projectId: "cafe-le-14",
+  storageBucket: "cafe-le-14.firebasestorage.app",
+  messagingSenderId: "734248805048",
+  appId: "1:734248805048:web:0acc27a05352c5cbab8a4d"
+};
+
+const app = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
+
+function getDb() {
+  return getDatabase(app);
+}
+
+function normalizeTableBlockKey(tableLabel) {
+  const num = String(tableLabel || "1").replace(/\D/g, "") || "1";
+  return `_block_table_${num}`;
+}
 
 export function subscribeToMenu(callback) {
-  // 1. Instant 0ms paint from localStorage cache if available
-  try {
-    const cached = localStorage.getItem(MENU_CACHE_KEY);
-    if (cached) {
-      const parsed = JSON.parse(cached);
-      if (Array.isArray(parsed) && parsed.length > 0) {
-        callback(parsed);
-      }
-    }
-  } catch {
-    // Ignore storage read errors
-  }
-
-  // 2. Live sync from Firebase in background
+  const db = getDb();
   const menuRef = ref(db, "menuItems");
   return onValue(
     menuRef,
-    (snapshot) => {
-      const data = snapshot.val();
-      const rawStr = JSON.stringify(data || "");
-      if (
-        !data ||
-        !rawStr.includes("italiano") ||
-        !rawStr.includes("mousse_blanche")
-      ) {
-        set(menuRef, INITIAL_MENU_DATA).catch(console.error);
-        localStorage.setItem(MENU_CACHE_KEY, JSON.stringify(INITIAL_MENU_DATA));
-        callback(INITIAL_MENU_DATA);
+    (snap) => {
+      const raw = snap.val();
+      if (!raw) {
+        callback([]);
         return;
       }
-      const list = (Array.isArray(data) ? data : Object.values(data)).filter(Boolean);
-      try {
-        localStorage.setItem(MENU_CACHE_KEY, JSON.stringify(list));
-      } catch {
-        // Ignore quota errors
-      }
+      const list = Array.isArray(raw)
+        ? raw
+            .map((item, idx) =>
+              item
+                ? { dbKey: String(idx), id: item.id || String(idx), ...item }
+                : null
+            )
+            .filter(Boolean)
+        : Object.entries(raw)
+            .filter(([, val]) => Boolean(val))
+            .map(([key, val]) => ({ dbKey: key, id: val.id || key, ...val }));
       callback(list);
     },
-    (error) => {
-      console.error("Firebase menu error:", error);
-      callback(INITIAL_MENU_DATA);
+    (err) => {
+      console.error("Firebase menu error:", err);
+      callback([]);
     }
   );
 }
 
-// Verifies PIN against Firebase without hardcoding any PIN in frontend source
-export async function verifyBarmanPinWithFirebase(enteredPin) {
-  const clean = String(enteredPin || "").trim();
-  if (!clean) return false;
-
-  try {
-    const snap = await get(ref(db, "config/barmanPin"));
-    if (snap.exists()) {
-      return String(snap.val()).trim() === clean;
-    }
-  } catch {
-    // Fallback when config/barmanPin has ".read": false
-  }
-
-  try {
-    const checkId = `chk_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-    const checkRef = ref(db, `pinChecks/${checkId}`);
-    await set(checkRef, { pin: clean, ts: Date.now() });
-    remove(checkRef).catch(() => {});
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-export async function updateBarmanPinInFirebase(newPin) {
-  const clean = String(newPin || "").trim();
-  if (clean.length < 4) throw new Error("PIN_TOO_SHORT");
-  await set(ref(db, "config/barmanPin"), clean);
+export async function toggleMenuItemAvailability(dbKey, nextAvailable) {
+  const db = getDb();
+  await update(ref(db, `menuItems/${dbKey}`), {
+    available: Boolean(nextAvailable)
+  });
 }
 
 export async function createTableOrder({ table, items, total }) {
+  const db = getDb();
   const ordersRef = ref(db, "orders");
   const newOrderRef = push(ordersRef);
-  const orderPayload = {
-    id: newOrderRef.key,
+  await set(newOrderRef, {
     table,
     items,
-    total,
+    total: Number(total) || 0,
     status: "pending",
     createdAt: Date.now()
-  };
-  await set(newOrderRef, orderPayload);
+  });
   return newOrderRef.key;
 }
 
 export function subscribeToOrder(orderId, callback) {
-  if (!orderId) return () => {};
+  if (!orderId || String(orderId).startsWith("opt_")) {
+    return () => {};
+  }
+  const db = getDb();
   const orderRef = ref(db, `orders/${orderId}`);
-  return onValue(orderRef, (snapshot) => {
-    callback(snapshot.val());
+  return onValue(orderRef, (snap) => {
+    const val = snap.val();
+    callback(val ? { id: orderId, ...val } : null);
   });
 }
 
 export async function updateOrderStatus(orderId, status) {
-  if (!orderId) return;
-  const orderRef = ref(db, `orders/${orderId}`);
-  await update(orderRef, {
+  if (!orderId || String(orderId).startsWith("opt_")) return;
+  const db = getDb();
+  await update(ref(db, `orders/${orderId}`), {
     status,
     updatedAt: Date.now()
   });
 }
 
-// Fetch only today's active/recent orders (prevents overfetching historical archive)
-export function subscribeToTodayOrders(callback) {
-  const startOfDay = new Date();
-  startOfDay.setHours(0, 0, 0, 0);
-
-  const todayQuery = query(
-    ref(db, "orders"),
-    orderByChild("createdAt"),
-    startAt(startOfDay.getTime())
-  );
-
-  return onValue(todayQuery, (snapshot) => {
-    const data = snapshot.val();
-    if (!data) {
-      callback([]);
-      return;
-    }
-    const ordersList = Object.entries(data)
-      .map(([key, val]) => ({ ...val, id: val.id || key }))
-      .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
-    callback(ordersList);
+export async function blockTableInDb(tableLabel, reason = "too_many_cancels") {
+  const db = getDb();
+  const key = normalizeTableBlockKey(tableLabel);
+  const num = key.replace("_block_table_", "");
+  await set(ref(db, `orders/${key}`), {
+    type: "table_block",
+    key,
+    tableNumber: num,
+    tableLabel: `طاولة ${num}`,
+    reason,
+    status: "blocked",
+    blockedAt: Date.now(),
+    expiresAt: Date.now() + 45 * 60 * 1000
   });
+}
+
+export async function unblockTableInDb(tableLabelOrKey) {
+  const db = getDb();
+  const key = String(tableLabelOrKey).startsWith("_block_table_")
+    ? tableLabelOrKey
+    : normalizeTableBlockKey(tableLabelOrKey);
+  await remove(ref(db, `orders/${key}`));
+}
+
+export function subscribeToTableBlock(tableLabel, callback) {
+  const db = getDb();
+  const key = normalizeTableBlockKey(tableLabel);
+  const blockRef = ref(db, `orders/${key}`);
+  return onValue(
+    blockRef,
+    (snap) => {
+      const val = snap.val();
+      if (!val || val.status !== "blocked") {
+        callback(null);
+        return;
+      }
+      if (val.expiresAt && Date.now() > val.expiresAt) {
+        remove(blockRef).catch(() => {});
+        callback(null);
+        return;
+      }
+      callback(val);
+    },
+    () => callback(null)
+  );
+}
+
+export function subscribeToAllBlockedTables(callback) {
+  const db = getDb();
+  const ordersRef = ref(db, "orders");
+  return onValue(
+    ordersRef,
+    (snap) => {
+      const raw = snap.val() || {};
+      const now = Date.now();
+      const list = Object.entries(raw)
+        .filter(([id, val]) => {
+          if (!val) return false;
+          const isBlock =
+            val.type === "table_block" || id.startsWith("_block_table_");
+          if (!isBlock || val.status !== "blocked") return false;
+          return !val.expiresAt || val.expiresAt > now;
+        })
+        .map(([id, val]) => ({
+          key: id,
+          ...val
+        }));
+      callback(list);
+    },
+    () => callback([])
+  );
 }

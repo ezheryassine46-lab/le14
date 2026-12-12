@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useLayoutEffect, useRef } from "react";
 import { cn } from "../utils/cn";
 import { UI_TEXT, getLocalizedItemName } from "../data/translations";
 import { playAddItem } from "../utils/soundEffects";
@@ -36,7 +36,6 @@ function SugarCube3D({ half = false, index = 0, isLight = false }) {
     );
   }, [half, index]);
 
-  // Isometric white crystalline sugar cube SVG (full cube or clean half cube)
   return (
     <div
       ref={cubeRef}
@@ -65,7 +64,6 @@ function SugarCube3D({ half = false, index = 0, isLight = false }) {
         </defs>
 
         {half ? (
-          // Half Sugar Cube (0.5)
           <g>
             <polygon
               points="40,12 68,26 40,40 12,26"
@@ -81,13 +79,11 @@ function SugarCube3D({ half = false, index = 0, isLight = false }) {
               points="68,26 40,40 40,84 68,70"
               fill={`url(#rightFace-${index})`}
             />
-            {/* Sugar crystal sparkle dots */}
             <circle cx="32" cy="24" r="1.3" fill="#FFFFFF" opacity="0.9" />
             <circle cx="48" cy="27" r="1.1" fill="#FFFFFF" opacity="0.85" />
             <circle cx="25" cy="48" r="1.2" fill="#FFFFFF" opacity="0.6" />
           </g>
         ) : (
-          // Full Sugar Cube (1.0)
           <g>
             <polygon
               points="55,10 98,30 55,50 12,30"
@@ -103,7 +99,6 @@ function SugarCube3D({ half = false, index = 0, isLight = false }) {
               points="98,30 55,50 55,92 98,72"
               fill={`url(#rightFace-${index})`}
             />
-            {/* Sugar crystal texture highlights */}
             <circle cx="45" cy="26" r="1.5" fill="#FFFFFF" opacity="0.95" />
             <circle cx="66" cy="31" r="1.3" fill="#FFFFFF" opacity="0.9" />
             <circle cx="54" cy="37" r="1.2" fill="#FFFFFF" opacity="0.85" />
@@ -118,18 +113,76 @@ function SugarCube3D({ half = false, index = 0, isLight = false }) {
 
 export default function EspressoSugarModal({
   item,
+  originRect = null,
   lang = "ar",
   isLight = false,
   onClose,
   onConfirmEspresso
 }) {
   const [sugarAmount, setSugarAmount] = useState(1);
+  const [closing, setClosing] = useState(false);
+  const cardRef = useRef(null);
+  const backdropRef = useRef(null);
 
-  useEffect(() => {
-    if (item) {
-      setSugarAmount(1);
+  // FLIP Morph: Expand directly from the tapped Espresso card's coordinates
+  useLayoutEffect(() => {
+    if (!item) return;
+    setSugarAmount(1);
+    setClosing(false);
+
+    const card = cardRef.current;
+    const backdrop = backdropRef.current;
+    if (!card || typeof card.animate !== "function") return;
+
+    if (backdrop && typeof backdrop.animate === "function") {
+      backdrop.animate([{ opacity: 0 }, { opacity: 1 }], {
+        duration: 280,
+        easing: "ease-out",
+        fill: "forwards"
+      });
     }
-  }, [item]);
+
+    if (originRect) {
+      const target = card.getBoundingClientRect();
+      const dx = originRect.left - target.left;
+      const dy = originRect.top - target.top;
+      const sx = Math.max(0.25, originRect.width / Math.max(1, target.width));
+      const sy = Math.max(0.25, originRect.height / Math.max(1, target.height));
+
+      card.style.transformOrigin = "top left";
+      card.animate(
+        [
+          {
+            transform: `translate3d(${dx}px, ${dy}px, 0) scale(${sx}, ${sy})`,
+            borderRadius: "16px",
+            opacity: 0.85
+          },
+          {
+            transform: "translate3d(0, 0, 0) scale(1, 1)",
+            borderRadius: "24px",
+            opacity: 1
+          }
+        ],
+        {
+          duration: 440,
+          easing: "cubic-bezier(0.22, 1.12, 0.36, 1)",
+          fill: "forwards"
+        }
+      );
+    } else {
+      card.animate(
+        [
+          { opacity: 0, transform: "translateY(28px) scale(0.92)" },
+          { opacity: 1, transform: "translateY(0) scale(1)" }
+        ],
+        {
+          duration: 380,
+          easing: "cubic-bezier(0.22, 1.12, 0.36, 1)",
+          fill: "forwards"
+        }
+      );
+    }
+  }, [item, originRect]);
 
   if (!item) return null;
 
@@ -137,7 +190,82 @@ export default function EspressoSugarModal({
   const isRtl = lang === "ar";
   const displayName = getLocalizedItemName(item, lang);
 
-  // Cycle 0.5 -> 1 -> 1.5 -> 2 when tapping the animated sugar logo directly
+  // Morph smoothly back to origin card (on cancel) or down into the "Safi" bar (on confirm)
+  const animateExitAndRun = (destination, callback) => {
+    if (closing) return;
+    setClosing(true);
+
+    const card = cardRef.current;
+    const backdrop = backdropRef.current;
+
+    if (backdrop && typeof backdrop.animate === "function") {
+      backdrop.animate([{ opacity: 1 }, { opacity: 0 }], {
+        duration: 240,
+        easing: "ease-in",
+        fill: "forwards"
+      });
+    }
+
+    if (!card || typeof card.animate !== "function") {
+      callback();
+      return;
+    }
+
+    const current = card.getBoundingClientRect();
+
+    if (destination === "cart") {
+      // Visual Continuity: Shrink smoothly into the bottom "صافي" order bar
+      const targetX = window.innerWidth / 2 - current.left - current.width * 0.15;
+      const targetY = window.innerHeight - 44 - current.top;
+      card.style.transformOrigin = "top left";
+      const anim = card.animate(
+        [
+          {
+            transform: "translate3d(0, 0, 0) scale(1, 1)",
+            opacity: 1
+          },
+          {
+            transform: `translate3d(${targetX}px, ${targetY}px, 0) scale(0.3, 0.14)`,
+            opacity: 0.15
+          }
+        ],
+        {
+          duration: 320,
+          easing: "cubic-bezier(0.32, 0, 0.67, 0)",
+          fill: "forwards"
+        }
+      );
+      anim.onfinish = callback;
+    } else if (originRect) {
+      // Return directly back into its Espresso grid card slot
+      const dx = originRect.left - current.left;
+      const dy = originRect.top - current.top;
+      const sx = Math.max(0.25, originRect.width / Math.max(1, current.width));
+      const sy = Math.max(0.25, originRect.height / Math.max(1, current.height));
+      card.style.transformOrigin = "top left";
+      const anim = card.animate(
+        [
+          {
+            transform: "translate3d(0, 0, 0) scale(1, 1)",
+            opacity: 1
+          },
+          {
+            transform: `translate3d(${dx}px, ${dy}px, 0) scale(${sx}, ${sy})`,
+            opacity: 0
+          }
+        ],
+        {
+          duration: 280,
+          easing: "cubic-bezier(0.32, 0, 0.67, 0)",
+          fill: "forwards"
+        }
+      );
+      anim.onfinish = callback;
+    } else {
+      callback();
+    }
+  };
+
   const handleCycleSugar = () => {
     const idx = SUGAR_STEPS.indexOf(sugarAmount);
     const next = SUGAR_STEPS[(idx + 1) % SUGAR_STEPS.length];
@@ -150,14 +278,16 @@ export default function EspressoSugarModal({
     setSugarAmount(val);
   };
 
-  // Standalone "0" button: immediately validates Espresso with 0 sugar & returns to menu
   const handleZeroSugarImmediate = () => {
-    onConfirmEspresso(item, 0);
+    animateExitAndRun("cart", () => onConfirmEspresso(item, 0));
   };
 
-  // Confirm selected sugar (0.5 / 1 / 1.5 / 2) & return to menu
   const handleConfirmSelectedSugar = () => {
-    onConfirmEspresso(item, sugarAmount);
+    animateExitAndRun("cart", () => onConfirmEspresso(item, sugarAmount));
+  };
+
+  const handleDismiss = () => {
+    animateExitAndRun("origin", onClose);
   };
 
   const fullCubesCount = Math.floor(sugarAmount);
@@ -165,20 +295,21 @@ export default function EspressoSugarModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/75 backdrop-blur-sm p-3 sm:p-4"
-      onClick={onClose}
+      ref={backdropRef}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-md p-4"
+      onClick={handleDismiss}
     >
       <div
+        ref={cardRef}
         dir={isRtl ? "rtl" : "ltr"}
         onClick={(e) => e.stopPropagation()}
         className={cn(
-          "w-full max-w-sm rounded-3xl border border-[#C8A252]/50 p-5 shadow-2xl transition-colors",
+          "w-full max-w-sm rounded-3xl border border-[#C8A252]/55 p-5 shadow-[0_28px_70px_rgba(0,0,0,0.85)] will-change-transform",
           isLight
             ? "bg-[#FAF7F2] text-stone-900"
             : "bg-[#141312] text-[#F5F1E8]"
         )}
       >
-        {/* Top Bar */}
         <div className="flex items-center justify-between mb-2">
           <div>
             <span className="text-[11px] font-bold text-[#C8A252] uppercase tracking-wider">
@@ -188,7 +319,7 @@ export default function EspressoSugarModal({
           </div>
           <button
             type="button"
-            onClick={onClose}
+            onClick={handleDismiss}
             className="w-8 h-8 rounded-full bg-current/10 flex items-center justify-center text-xs active:scale-90"
           >
             ✕
@@ -200,13 +331,12 @@ export default function EspressoSugarModal({
           type="button"
           onClick={handleCycleSugar}
           className={cn(
-            "w-full my-3 py-5 px-4 rounded-2xl border flex flex-col items-center justify-center relative overflow-hidden active:scale-[0.98] transition-transform",
+            "w-full my-3 py-5 px-4 rounded-2xl border flex flex-col items-center justify-center relative overflow-hidden active:scale-[0.97] transition-transform",
             isLight
               ? "bg-stone-900 text-[#F5F1E8] border-stone-800"
               : "bg-[#09090A] text-[#F5F1E8] border-white/[0.08]"
           )}
         >
-          {/* Ambient golden spotlight behind white sugar cubes */}
           <div className="absolute w-32 h-32 rounded-full bg-[#C8A252]/15 blur-2xl pointer-events-none" />
 
           <div className="relative z-10 h-24 flex items-center justify-center gap-1">
@@ -238,7 +368,7 @@ export default function EspressoSugarModal({
           </div>
         </button>
 
-        {/* Progressive Steps: 0.5 / 1 / 1.5 / 2 (4 steps max) */}
+        {/* Progressive Steps: 0.5 / 1 / 1.5 / 2 */}
         <div dir="ltr" className="grid grid-cols-4 gap-2 mb-3">
           {SUGAR_STEPS.map((val) => {
             const active = sugarAmount === val;
@@ -262,7 +392,7 @@ export default function EspressoSugarModal({
           })}
         </div>
 
-        {/* Confirm Chosen Sugar Amount (0.5 - 2) */}
+        {/* Confirm Chosen Sugar Amount */}
         <button
           type="button"
           onClick={handleConfirmSelectedSugar}
@@ -271,7 +401,7 @@ export default function EspressoSugarModal({
           ✓ {t.confirmSugarBtn} ({sugarAmount})
         </button>
 
-        {/* Standalone "0" Button: 1-Tap Immediate Validation Without Sugar */}
+        {/* Standalone "0" Button: Instant No-Sugar Validation */}
         <button
           type="button"
           onClick={handleZeroSugarImmediate}
