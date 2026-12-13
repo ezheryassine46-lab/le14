@@ -83,9 +83,7 @@ export default function ProductCard({
       onPointerUp={handlePointerUp}
       onPointerLeave={handlePointerUp}
       onPointerCancel={handlePointerUp}
-      onContextMenu={(e) => {
-        if (onLongPress) e.preventDefault();
-      }}
+      onContextMenu={(e) => e.preventDefault()}
       onClick={handleClick}
       style={{
         transform: pressing

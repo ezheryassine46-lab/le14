@@ -22,6 +22,8 @@ export default function ProductVisual({ item, variant = "grid" }) {
                     src={item.imageUrl}
                     alt={item.name}
                     onError={() => setImgError(true)}
+                    onContextMenu={(e) => e.preventDefault()}
+                    style={{ WebkitTouchCallout: "none" }}
                     className="relative z-10 w-[82%] h-[82%] object-contain animate-float-slow drop-shadow-[0_18px_24px_rgba(0,0,0,0.95)] group-hover:scale-110 transition-transform duration-500"
                 />
                 {/* Diagonal Gold Shimmer */}
@@ -39,6 +41,8 @@ export default function ProductVisual({ item, variant = "grid" }) {
                     src={item.imageUrl}
                     alt={item.name}
                     onError={() => setImgError(true)}
+                    onContextMenu={(e) => e.preventDefault()}
+                    style={{ WebkitTouchCallout: "none" }}
                     className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700 ease-out"
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-[#09090A] via-[#09090A]/20 to-transparent pointer-events-none" />

@@ -1,91 +1,102 @@
-import React, { useState } from "react";
+import React, { useLayoutEffect, useRef, useState } from "react";
 import { cn } from "../utils/cn";
-import { UI_TEXT, formatTableLabel } from "../data/translations";
-import DynamicText from "./DynamicText";
+import {
+  UI_TEXT,
+  LANGUAGES,
+  formatTableLabel
+} from "../data/translations";
 import TransparentLogo from "./TransparentLogo";
 
-function MusicEqualizer({ active }) {
+const TABLE_COUNT = 10;
+
+const reducedMotion =
+  typeof window !== "undefined" &&
+  window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+const TRANSITION_MS = reducedMotion ? 0 : 300;
+
+function IslandIconButton({ className = "", children, ...props }) {
   return (
-    <span
-      aria-hidden="true"
-      className="inline-flex items-end gap-[2.5px] h-3.5 w-3.5 shrink-0"
+    <button
+      type="button"
+      className={cn(
+        "grid size-9 shrink-0 cursor-pointer place-items-center rounded-full text-[#C8A252] transition-colors hover:bg-white/10 active:scale-90",
+        className
+      )}
+      {...props}
     >
-      <span
-        className={cn(
-          "w-[2px] rounded-full bg-[#C8A252] transition-all duration-300",
-          active ? "h-3.5 animate-pulse" : "h-1 opacity-40"
-        )}
-      />
-      <span
-        style={{ animationDelay: "160ms" }}
-        className={cn(
-          "w-[2px] rounded-full bg-[#C8A252] transition-all duration-300",
-          active ? "h-2 animate-bounce" : "h-1.5 opacity-40"
-        )}
-      />
-      <span
-        style={{ animationDelay: "300ms" }}
-        className={cn(
-          "w-[2px] rounded-full bg-[#C8A252] transition-all duration-300",
-          active ? "h-3 animate-pulse" : "h-1 opacity-40"
-        )}
-      />
-    </span>
+      {children}
+    </button>
   );
 }
-
-const PLAYER_COPY = {
-  ar: {
-    trackTitle: "Café Le 14 • Nocturne",
-    playingSub: "موسيقى الصالون • قيد التشغيل",
-    pausedSub: "موسيقى الصالون • متوقفة"
-  },
-  fr: {
-    trackTitle: "Café Le 14 • Nocturne",
-    playingSub: "Ambiance Lounge • En lecture",
-    pausedSub: "Ambiance Lounge • En pause"
-  },
-  en: {
-    trackTitle: "Café Le 14 • Nocturne",
-    playingSub: "Salon Piano • Now Playing",
-    pausedSub: "Salon Piano • Paused"
-  },
-  it: {
-    trackTitle: "Café Le 14 • Nocturne",
-    playingSub: "Piano Lounge • In riproduzione",
-    pausedSub: "Piano Lounge • In pausa"
-  }
-};
 
 export default function DynamicIslandHeader({
   table,
   lang = "ar",
   isLight = false,
-  liveOrder,
-  draftCount = 0,
-  draftTotal = 0,
-  ticketTorn = false,
   musicPlaying = false,
   onToggleMusic,
-  onShowTicket,
-  onCancelOrder
+  onChangeLang,
+  onSelectTable,
+  search = "",
+  onSearch,
+  prompt = ""
 }) {
-  const [expanded, setExpanded] = useState(false);
+  const [mode, setMode] = useState("home");
+  const wrapRef = useRef(null);
+  const searchInput = useRef(null);
+  const tableTrigger = useRef(null);
+  const langTrigger = useRef(null);
+  const searchTrigger = useRef(null);
+  const returnFocus = useRef(null);
+
   const t = UI_TEXT[lang] || UI_TEXT.ar;
-  const playerCopy = PLAYER_COPY[lang] || PLAYER_COPY.ar;
+  const currentLang =
+    LANGUAGES.find((l) => l.code === lang) || LANGUAGES[0];
   const displayTable = formatTableLabel(table, lang);
 
-  const isPending = liveOrder?.status === "pending";
-  const isConfirmed = liveOrder?.status === "confirmed";
-  const isRefused =
-    liveOrder?.status === "rejected" || liveOrder?.status === "refused";
+  useLayoutEffect(() => {
+    if (mode === "search") {
+      searchInput.current?.focus({ preventScroll: true });
+    } else if (returnFocus.current) {
+      const trigger = {
+        table: tableTrigger,
+        search: searchTrigger,
+        language: langTrigger
+      }[returnFocus.current];
+      trigger?.current?.focus({ preventScroll: true });
+      returnFocus.current = null;
+    }
+  }, [mode]);
 
-  let statusMode = "idle";
-  if (liveOrder) {
-    statusMode = isRefused ? "refused" : isConfirmed ? "confirmed" : "pending";
-  } else if (draftCount > 0) {
-    statusMode = "cart";
-  }
+  const close = () => {
+    if (mode === "home") return;
+    returnFocus.current = mode;
+    if (mode === "search") onSearch("");
+    setMode("home");
+  };
+
+  useLayoutEffect(() => {
+    if (mode === "home") return undefined;
+    const onDocClick = (e) => {
+      if (wrapRef.current && !wrapRef.current.contains(e.target)) close();
+    };
+    const onKey = (e) => e.key === "Escape" && close();
+    document.addEventListener("mousedown", onDocClick);
+    document.addEventListener("touchstart", onDocClick);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDocClick);
+      document.removeEventListener("touchstart", onDocClick);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [mode]);
+
+  const isDark = !isLight;
+  const borderColor = isDark ? "border-white/[0.12]" : "border-stone-300/90";
+  const bgColor = isDark ? "bg-[#0B0A09]/95" : "bg-[#FAF7F2]/95";
+  const textColor = isDark ? "text-[#F5F1E8]" : "text-stone-900";
+  const goldColor = isDark ? "text-[#C8A252]" : "text-[#7A5B1E]";
 
   return (
     <div
@@ -93,192 +104,235 @@ export default function DynamicIslandHeader({
       className="fixed top-2.5 left-0 right-0 z-40 flex justify-center px-2 pointer-events-none select-none"
     >
       <div
-        onClick={() => setExpanded((prev) => !prev)}
-        style={{
-          boxShadow: isLight
-            ? "0 14px 36px rgba(28, 25, 23, 0.14), inset 0 1px 0 rgba(255,255,255,0.9)"
-            : "0 18px 44px rgba(0, 0, 0, 0.82), inset 0 1px 0 rgba(255, 255, 255, 0.12)"
-        }}
+        ref={wrapRef}
+        dir="rtl"
         className={cn(
-          "pointer-events-auto cursor-pointer backdrop-blur-2xl border overflow-hidden active:scale-[0.98]",
-          "transition-all duration-300 ease-[cubic-bezier(0.2,1.18,0.35,1)]",
-          expanded
-            ? "w-full max-w-[365px] rounded-[28px]"
-            : "w-auto max-w-[96vw] rounded-full",
-          isLight
-            ? "bg-[#FAF7F2]/95 border-stone-300/90 text-stone-900"
-            : "bg-[#0B0A09]/95 border-white/[0.12] text-[#F5F1E8]"
+          "pointer-events-auto relative mx-auto flex items-center overflow-hidden rounded-full",
+          borderColor,
+          bgColor,
+          textColor,
+          "transition-[width,height]",
+          "duration-[300ms]",
+          "ease-[cubic-bezier(.18,1.2,.34,1)]",
+          mode === "home"
+            ? "h-[52px] w-[94%] max-w-[380px]"
+            : "h-[60px] w-full max-w-[480px]",
+          "shadow-[0_14px_32px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,231,186,0.12)] backdrop-blur-xl"
         )}
       >
-        <div className="flex items-center justify-between gap-2.5 px-3.5 py-2 whitespace-nowrap">
-          <div className="flex items-center gap-2 shrink-0">
-            <TransparentLogo
-              alt="Le 14"
-              className="w-5 h-5 object-contain shrink-0"
-            />
-            <span className="font-luxury text-[13px] font-bold text-[#C8A252] tracking-wide">
-              Le 14
-            </span>
-            <span className="text-[11px] font-extrabold opacity-75 tabular-nums">
-              • {displayTable}
-            </span>
-          </div>
-
-          <div className="flex items-center justify-end gap-2.5 min-w-0 flex-1">
-            <div
-              className={cn(
-                "min-w-[126px] px-1.5 text-center text-[11px] font-extrabold tracking-tight",
-                statusMode === "refused"
-                  ? "text-red-300"
-                  : statusMode === "confirmed"
-                  ? "text-teal-300"
-                  : statusMode === "pending" || statusMode === "cart"
-                  ? "text-[#E8CFA0]"
-                  : isLight
-                  ? "text-stone-700"
-                  : "text-[#D8D0C5]"
-              )}
-            >
-              {statusMode === "cart" ? (
-                <DynamicText
-                  text={`${draftCount} • ${draftTotal} ${t.currency}`}
-                  className="tabular-nums font-extrabold whitespace-nowrap"
-                />
-              ) : statusMode === "pending" ? (
-                <DynamicText
-                  words={t.islandPendingPhrases}
-                  interval={2800}
-                  className="font-extrabold whitespace-nowrap"
-                />
-              ) : statusMode === "confirmed" ? (
-                <DynamicText
-                  words={t.islandConfirmedPhrases}
-                  interval={3000}
-                  className="font-extrabold whitespace-nowrap"
-                />
-              ) : statusMode === "refused" ? (
-                <DynamicText
-                  text={t.refusedStatus}
-                  className="font-extrabold whitespace-nowrap"
-                />
-              ) : (
-                <DynamicText
-                  words={t.islandIdlePhrases}
-                  interval={3400}
-                  className="font-bold whitespace-nowrap"
-                />
-              )}
-            </div>
-
-            <MusicEqualizer active={musicPlaying} />
-          </div>
-        </div>
-
-        {/* Expanded Mini Player + Order Controls */}
         <div
-          style={{
-            maxHeight: expanded ? "210px" : "0px",
-            opacity: expanded ? 1 : 0,
-            transition:
-              "max-height 300ms cubic-bezier(0.2, 1.15, 0.35, 1), opacity 220ms ease"
-          }}
-          className="overflow-hidden"
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 overflow-hidden rounded-full"
         >
           <div
-            dir={lang === "ar" ? "rtl" : "ltr"}
-            onClick={(e) => e.stopPropagation()}
-            className="px-3.5 pb-3.5 pt-1.5 space-y-2.5"
-          >
+            className="absolute inset-0 bg-[linear-gradient(170deg,rgba(255,223,163,0.14)_0%,transparent_40%,transparent_70%,rgba(198,138,59,0.08)_100%)]"
+          />
+          <div
+            className="absolute inset-x-[15%] top-0 h-px bg-[linear-gradient(90deg,transparent,rgba(255,229,175,0.55),transparent)]"
+          />
+          {mode !== "home" && (
             <div
-              dir="ltr"
-              className={cn(
-                "flex items-center justify-between gap-3 p-2.5 rounded-2xl",
-                isLight ? "bg-stone-900/[0.05]" : "bg-white/[0.05]"
-              )}
-            >
-              <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-[#1C1915] to-[#0B0A09] border border-white/10 flex items-center justify-center shrink-0">
-                <MusicEqualizer active={musicPlaying} />
-              </div>
+              key={mode}
+              className="absolute inset-0 animate-islandSheen bg-[linear-gradient(90deg,transparent_28%,rgba(255,219,155,0.25)_49%,transparent_70%)]"
+            />
+          )}
+        </div>
 
-              <div className="flex-1 min-w-0 text-left">
-                <p className="text-xs font-extrabold truncate">
-                  {playerCopy.trackTitle}
-                </p>
-                <p
-                  className={cn(
-                    "text-[10px] font-semibold truncate mt-0.5",
-                    isLight ? "text-stone-500" : "text-[#9C9386]"
-                  )}
-                >
-                  {musicPlaying ? playerCopy.playingSub : playerCopy.pausedSub}
-                </p>
-
-                <div className="mt-1.5 h-1 w-full rounded-full bg-white/10 overflow-hidden">
-                  <div
-                    className={cn(
-                      "h-full rounded-full bg-gradient-to-r from-[#B8903D] to-[#E8CFA0] transition-all duration-700",
-                      musicPlaying ? "w-2/3 animate-pulse" : "w-1/4 opacity-45"
-                    )}
-                  />
-                </div>
-              </div>
-
+        <div
+          key={mode}
+          className="relative w-full animate-islandContent"
+          style={{ transition: "opacity 300ms ease" }}
+        >
+          {mode === "home" && (
+            <div className="flex items-center gap-2 px-1">
               <button
+                ref={langTrigger}
                 type="button"
-                aria-label={musicPlaying ? "Pause Music" : "Play Music"}
+                aria-label="Change language"
                 onClick={(e) => {
                   e.stopPropagation();
-                  onToggleMusic?.();
+                  setMode("language");
                 }}
-                className="w-10 h-10 rounded-xl bg-gradient-to-b from-[#D7B363] to-[#B8903D] text-[#09090A] flex items-center justify-center shrink-0 shadow-[0_6px_18px_rgba(200,162,82,0.3)] active:scale-90 transition-transform"
+                className={cn(
+                  "inline-flex h-9 shrink-0 items-center gap-0.5 rounded-full border border-white/10 bg-white/5 px-2.5 text-[11px] font-black",
+                  goldColor,
+                  "transition-colors hover:bg-white/10"
+                )}
               >
-                {musicPlaying ? (
-                  <svg viewBox="0 0 24 24" fill="currentColor" className="w-4 h-4">
-                    <rect x="6" y="5" width="4" height="14" rx="1.2" />
-                    <rect x="14" y="5" width="4" height="14" rx="1.2" />
-                  </svg>
-                ) : (
-                  <svg
-                    viewBox="0 0 24 24"
-                    fill="currentColor"
-                    className="w-4 h-4 translate-x-[1px]"
-                  >
-                    <path d="M8 5.5v13l11-6.5z" />
-                  </svg>
-                )}
+                <span>{currentLang.code.toUpperCase()}</span>
+                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" className="shrink-0">
+                  <path d="m7 10 5 5 5-5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
               </button>
+
+              <button
+                ref={tableTrigger}
+                type="button"
+                aria-label="Select table"
+                onClick={() => setMode("table")}
+                className="flex min-w-0 flex-1 items-center justify-center gap-2 text-center"
+              >
+                <span className={cn("hidden shrink-0 text-xs font-bold", goldColor, "min-[360px]:inline")}>
+                  LE 14
+                </span>
+                <span className="hidden h-3.5 w-px shrink-0 bg-white/15 min-[360px]:block" />
+                <span className={cn("min-w-0 truncate text-xs font-bold", textColor)}>
+                  {table ? displayTable : prompt}
+                </span>
+              </button>
+
+              {onToggleMusic && (
+                <button
+                  type="button"
+                  aria-label={musicPlaying ? "Pause music" : "Play music"}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onToggleMusic();
+                  }}
+                  className={cn(
+                    "size-9 rounded-full flex items-center justify-center transition-colors active:scale-90",
+                    musicPlaying
+                      ? "bg-gradient-to-b from-[#D7B363] to-[#B8903D] text-[#09090A] shadow-[0_6px_18px_rgba(200,162,82,0.3)]"
+                      : "bg-white/5 border border-white/10"
+                  )}
+                >
+                  {musicPlaying ? (
+                    <svg viewBox="0 0 24 24" fill="currentColor" className="w-4 h-4">
+                      <rect x="6" y="5" width="4" height="14" rx="1.2" />
+                      <rect x="14" y="5" width="4" height="14" rx="1.2" />
+                    </svg>
+                  ) : (
+                    <svg viewBox="0 0 24 24" fill="currentColor" className="w-4 h-4 translate-x-[1px]">
+                      <path d="M8 5.5v13l11-6.5z" />
+                    </svg>
+                  )}
+                </button>
+              )}
+
+              <IslandIconButton
+                ref={searchTrigger}
+                aria-label="Search"
+                onClick={() => setMode("search")}
+              >
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+                  <circle cx="11" cy="11" r="7" stroke="currentColor" strokeWidth="2" />
+                  <path d="m21 21-4.3-4.3" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+                </svg>
+              </IslandIconButton>
             </div>
+          )}
 
-            {liveOrder && (ticketTorn || isPending) && (
-              <div className="flex items-center gap-2">
-                {ticketTorn && (
+          {mode === "language" && (
+            <nav className="flex items-center gap-1.5 px-1.5">
+              <div className="grid min-w-0 flex-1 grid-cols-2 gap-1.5">
+                {LANGUAGES.map((l) => {
+                  const active = l.code === lang;
+                  return (
+                    <button
+                      key={l.code}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onChangeLang?.(l.code);
+                        close();
+                      }}
+                      className={cn(
+                        "inline-flex h-9 min-w-0 items-center justify-center gap-1.5 rounded-full border px-2 text-xs font-bold transition-colors",
+                        active
+                          ? "border-[#ffe1ae] bg-[linear-gradient(145deg,#ffebca,#eabb84)] text-[#342113] shadow-sm"
+                          : "border-white/10 text-ivory hover:bg-white/5"
+                      )}
+                    >
+                      {l.label}
+                      {active && (
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none">
+                          <path d="m5 12 4 4L19 6" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+                        </svg>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+              <IslandIconButton aria-label="Close" onClick={close}>
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none">
+                  <path d="M6 6l12 12M18 6 6 18" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+                </svg>
+              </IslandIconButton>
+            </nav>
+          )}
+          {mode === "table" && (
+            <div className="flex items-center gap-1.5 px-1.5">
+              <div className="snap-row flex min-w-0 flex-1 gap-1.5 overflow-x-auto [&::-webkit-scrollbar]:hidden">
+                {Array.from({ length: TABLE_COUNT }, (_, i) => i + 1).map((n) => (
                   <button
+                    key={n}
                     type="button"
+                    aria-pressed={table === n}
                     onClick={() => {
-                      setExpanded(false);
-                      onShowTicket?.();
+                      onSelectTable?.(n);
+                      close();
                     }}
-                    className="flex-1 py-2 px-3 rounded-xl bg-gradient-to-b from-[#D7B363] to-[#B8903D] text-[#09090A] text-xs font-extrabold active:scale-95 transition-transform"
+                    className={cn(
+                      "snap-start flex h-9 w-9 shrink-0 items-center justify-center rounded-full border text-xs font-bold tabular-nums transition-colors",
+                      table === n
+                        ? "border-gold bg-gold text-obsidian"
+                        : "border-white/10 text-ivory hover:bg-white/5"
+                    )}
                   >
-                    {t.showTicketBtn}
+                    {n}
                   </button>
-                )}
+                ))}
+              </div>
+              <IslandIconButton aria-label="Close" onClick={close}>
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none">
+                  <path d="M6 6l12 12M18 6 6 18" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+                </svg>
+              </IslandIconButton>
+            </div>
+          )}
 
-                {isPending && (
+          {mode === "search" && (
+            <form
+              onSubmit={(e) => e.preventDefault()}
+              className="flex items-center gap-1.5 px-1.5"
+            >
+              <div className="flex h-9 min-w-0 flex-1 items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" className="shrink-0">
+                  <circle cx="11" cy="11" r="7" stroke="currentColor" strokeWidth="2" />
+                  <path d="m21 21-4.3-4.3" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+                </svg>
+                <input
+                  ref={searchInput}
+                  value={search}
+                  onChange={(e) => onSearch(e.target.value)}
+                  placeholder={t.searchPlaceholder || "ابحث في القائمة..."}
+                  className={cn(
+                    "h-full min-w-0 flex-1 bg-transparent text-sm font-bold",
+                    textColor,
+                    "outline-none placeholder:text-muted placeholder:font-medium"
+                  )}
+                />
+                {search && (
                   <button
                     type="button"
-                    onClick={() => {
-                      setExpanded(false);
-                      onCancelOrder?.();
-                    }}
-                    className="flex-1 py-2 px-3 rounded-xl bg-red-500/15 text-red-300 text-xs font-extrabold hover:bg-red-500/25 active:scale-95 transition-transform"
+                    onClick={() => onSearch("")}
+                    className="shrink-0 text-muted"
+                    aria-label="Clear search"
                   >
-                    {t.cancelOrderBtn}
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none">
+                      <path d="M6 6l12 12M18 6 6 18" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                    </svg>
                   </button>
                 )}
               </div>
-            )}
-          </div>
+              <IslandIconButton aria-label="Close search" onClick={close}>
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none">
+                  <path d="M19 12H5m6 6-6-6 6-6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              </IslandIconButton>
+            </form>
+          )}
         </div>
       </div>
     </div>

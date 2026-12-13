@@ -20,7 +20,7 @@ export default function AppleInvites({
   items = [],
   lang = "ar",
   isLight = false,
-  interval = 3200,
+  interval = 3400,
   onSelect,
   onLongPress
 }) {
@@ -29,6 +29,7 @@ export default function AppleInvites({
   const longPressTimer = useRef(null);
   const longPressTriggered = useRef(false);
   const startPos = useRef({ x: 0, y: 0 });
+  const stageStartPos = useRef({ x: 0, y: 0 });
 
   const t = UI_TEXT[lang] || UI_TEXT.ar;
   const count = items.length;
@@ -45,6 +46,9 @@ export default function AppleInvites({
   }, [count, interval, paused]);
 
   if (count === 0) return null;
+
+  const goNext = () => setActiveIndex((prev) => (prev + 1) % count);
+  const goPrev = () => setActiveIndex((prev) => (prev - 1 + count) % count);
 
   const getRelativeOffset = (idx) => {
     let diff = idx - (activeIndex % count);
@@ -76,12 +80,24 @@ export default function AppleInvites({
     }
   };
 
-  const handleCardPointerUp = (item, idx, isCenter) => {
+  const handleCardPointerUp = (e, item, idx, isCenter) => {
     if (longPressTimer.current) {
       clearTimeout(longPressTimer.current);
       longPressTimer.current = null;
     }
-    setTimeout(() => setPaused(false), 1200);
+    setTimeout(() => setPaused(false), 1400);
+
+    const endX = e?.clientX ?? startPos.current.x;
+    const endY = e?.clientY ?? startPos.current.y;
+    const dx = endX - startPos.current.x;
+    const dy = endY - startPos.current.y;
+
+    // Horizontal swipe gesture
+    if (Math.abs(dx) > 34 && Math.abs(dx) > Math.abs(dy)) {
+      if (dx < 0) goNext();
+      else goPrev();
+      return;
+    }
 
     if (longPressTriggered.current) {
       longPressTriggered.current = false;
@@ -96,16 +112,16 @@ export default function AppleInvites({
   };
 
   return (
-    <section className="mb-4 select-none [-webkit-touch-callout:none]">
-      <div className="flex items-center justify-between mb-1.5">
+    <section className="mb-5 select-none [-webkit-touch-callout:none]">
+      <div className="px-4 flex items-center justify-between mb-2">
         <div>
-          <h2 className="text-sm font-extrabold tracking-tight">
+          <h2 className="text-[15px] font-extrabold tracking-tight">
             {t.featuredTitle}
           </h2>
           <p
             className={cn(
-              "text-[10px]",
-              isLight ? "text-stone-500" : "text-[#8E867B]"
+              "text-[11px]",
+              isLight ? "text-stone-500" : "text-[#9C9386]"
             )}
           >
             {DEMANDED_SUBTITLE[lang] || DEMANDED_SUBTITLE.ar}
@@ -115,8 +131,10 @@ export default function AppleInvites({
         <span
           dir="ltr"
           className={cn(
-            "text-[11px] font-bold tabular-nums",
-            isLight ? "text-stone-500" : "text-[#9C9386]"
+            "px-2.5 py-0.5 rounded-full text-[11px] font-bold tabular-nums border",
+            isLight
+              ? "bg-white/70 border-stone-300 text-stone-700"
+              : "bg-white/[0.06] border-white/15 text-[#D9C39E]"
           )}
         >
           {(activeIndex % count) + 1} / {count}
@@ -125,16 +143,27 @@ export default function AppleInvites({
 
       <div
         dir="ltr"
-        className="relative h-[206px] w-full flex items-center justify-center overflow-hidden"
+        onPointerDown={(e) => {
+          stageStartPos.current = { x: e.clientX, y: e.clientY };
+        }}
+        onPointerUp={(e) => {
+          const dx = e.clientX - stageStartPos.current.x;
+          const dy = e.clientY - stageStartPos.current.y;
+          if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) {
+            if (dx < 0) goNext();
+            else goPrev();
+          }
+        }}
+        className="relative h-[268px] w-full flex items-center justify-center overflow-hidden touch-pan-y"
       >
         {items.map((item, idx) => {
           const offset = getRelativeOffset(idx);
           if (Math.abs(offset) > 2) return null;
 
           const isCenter = offset === 0;
-          const translateX = offset * 98;
-          const translateY = Math.abs(offset) * 10;
-          const scale = isCenter ? 1 : Math.abs(offset) === 1 ? 0.84 : 0.7;
+          const translateX = offset * 126;
+          const translateY = Math.abs(offset) * 12;
+          const scale = isCenter ? 1 : Math.abs(offset) === 1 ? 0.83 : 0.68;
           const rotate = offset * 6;
           const opacity = isCenter ? 1 : Math.abs(offset) === 1 ? 0.72 : 0;
           const zIndex = 30 - Math.abs(offset) * 10;
@@ -149,7 +178,7 @@ export default function AppleInvites({
               key={item.id || idx}
               onPointerDown={(e) => handleCardPointerDown(e, item, isCenter)}
               onPointerMove={handleCardPointerMove}
-              onPointerUp={() => handleCardPointerUp(item, idx, isCenter)}
+              onPointerUp={(e) => handleCardPointerUp(e, item, idx, isCenter)}
               onPointerCancel={() => {
                 if (longPressTimer.current) clearTimeout(longPressTimer.current);
                 setPaused(false);
@@ -159,14 +188,17 @@ export default function AppleInvites({
                 transform: `translate3d(${translateX}px, ${translateY}px, 0) scale(${scale}) rotate(${rotate}deg)`,
                 opacity,
                 zIndex,
+                boxShadow: isCenter
+                  ? "0 24px 48px rgba(0,0,0,0.82), inset 0 1.5px 1px rgba(255,255,255,0.45)"
+                  : "0 16px 34px rgba(0,0,0,0.65)",
                 transition:
                   "transform 500ms cubic-bezier(0.22, 1.12, 0.36, 1), opacity 360ms ease",
                 willChange: "transform, opacity"
               }}
               className={cn(
-                "absolute w-[154px] h-[194px] rounded-[22px] overflow-hidden border cursor-pointer shadow-[0_18px_38px_rgba(0,0,0,0.72)] select-none [-webkit-touch-callout:none]",
+                "absolute w-[204px] h-[252px] rounded-[26px] overflow-hidden border cursor-pointer select-none [-webkit-touch-callout:none]",
                 isCenter
-                  ? "border-[#C8A252]/65 ring-1 ring-[#C8A252]/25"
+                  ? "border-[#C8A252]/75 ring-1 ring-[#C8A252]/30"
                   : isLight
                   ? "border-stone-300"
                   : "border-white/15"
@@ -176,37 +208,37 @@ export default function AppleInvites({
                 <ProductVisual item={item} variant="hero" />
               </div>
 
-              <div className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/40 to-black/15 pointer-events-none" />
+              <div className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/38 to-black/15 pointer-events-none" />
 
-              <div className="absolute top-2 inset-x-2 flex items-center justify-between gap-1 pointer-events-none">
-                <span className="px-2 py-0.5 rounded-full text-[8.5px] font-bold bg-black/65 border border-white/15 text-[#E8CFA0] backdrop-blur-md truncate">
+              <div className="absolute top-2.5 inset-x-2.5 flex items-center justify-between gap-1 pointer-events-none">
+                <span className="px-2.5 py-0.5 rounded-full text-[9.5px] font-bold bg-black/60 border border-white/20 text-[#E8CFA0] backdrop-blur-md truncate">
                   {catLabel}
                 </span>
               </div>
 
               <div
                 dir={lang === "ar" ? "rtl" : "ltr"}
-                className="absolute inset-x-0 bottom-0 p-2.5 text-start pointer-events-none"
+                className="absolute inset-x-0 bottom-0 p-3 text-start pointer-events-none"
               >
-                <p className="text-xs font-extrabold text-[#F5F1E8] leading-snug truncate">
+                <p className="text-[13.5px] font-extrabold text-[#F5F1E8] leading-snug truncate">
                   {title}
                 </p>
                 {subtitle && (
-                  <p className="font-luxury text-[10px] text-[#C5BEB2] leading-tight truncate">
+                  <p className="font-luxury text-[10.5px] text-[#C5BEB2] leading-tight truncate mt-0.5">
                     {subtitle}
                   </p>
                 )}
 
-                <div className="mt-1.5 flex items-center justify-between gap-1.5">
+                <div className="mt-2 flex items-center justify-between gap-1.5">
                   <span
                     dir="ltr"
-                    className="px-2 py-0.5 rounded-md bg-[#14120F]/95 border border-[#C8A252]/45 text-[#E8CFA0] text-[11px] font-extrabold tabular-nums"
+                    className="px-2.5 py-1 rounded-lg bg-[#14120F]/95 border border-[#C8A252]/50 text-[#E8CFA0] text-xs font-extrabold tabular-nums"
                   >
                     <PriceFlow value={item.price} suffix={t.currency} />
                   </span>
 
                   {isCenter && (
-                    <span className="w-5 h-5 rounded-md bg-white/15 border border-white/25 text-[#F5F1E8] font-extrabold text-xs flex items-center justify-center backdrop-blur-md shrink-0">
+                    <span className="w-6 h-6 rounded-lg bg-white/18 border border-white/30 text-[#F5F1E8] font-extrabold text-sm flex items-center justify-center backdrop-blur-md shrink-0">
                       +
                     </span>
                   )}
@@ -218,7 +250,7 @@ export default function AppleInvites({
       </div>
 
       {count > 1 && (
-        <div dir="ltr" className="flex items-center justify-center gap-1 mt-1">
+        <div dir="ltr" className="flex items-center justify-center gap-1.5 mt-1.5">
           {items.map((entry, idx) => {
             const active = idx === activeIndex % count;
             return (
@@ -228,12 +260,12 @@ export default function AppleInvites({
                 aria-label={`Featured ${idx + 1}`}
                 onClick={() => setActiveIndex(idx)}
                 className={cn(
-                  "h-[3px] rounded-full transition-all duration-300",
+                  "h-[3.5px] rounded-full transition-all duration-300",
                   active
-                    ? "w-4 bg-[#C8A252]"
+                    ? "w-5 bg-[#C8A252]"
                     : isLight
-                    ? "w-1 bg-stone-300"
-                    : "w-1 bg-white/20"
+                    ? "w-1.5 bg-stone-300"
+                    : "w-1.5 bg-white/25"
                 )}
               />
             );

@@ -20,7 +20,6 @@ const firebaseConfig = {
 };
 
 const app = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
-
 function getDb() {
   return getDatabase(app);
 }

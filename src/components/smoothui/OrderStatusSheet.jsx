@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { cn } from "../../utils/cn";
-import GlassCard from "./GlassCard";
+import { cn } from "../../utils/cn";import GlassCard from './GlassCard';
 import MaskRevealUp from "./MaskRevealUp";
 
 const NOTICE_COPY = {

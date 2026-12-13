@@ -1,4 +1,7 @@
+import { LiquidGlass, LiquidDock, LiquidButton, LiquidRippleButton } from "./components/ui/liquid-glass";
+import GlassCard from "./components/smoothui/GlassCard";
 import React, { useState, useEffect, useMemo, useRef } from "react";
+import NumberFlow from "@number-flow/react";
 import * as menuService from "./services/menuService";
 import { cn } from "./utils/cn";
 import {
@@ -25,15 +28,13 @@ import TransparentLogo from "./components/TransparentLogo";
 import ProductCard from "./components/ProductCard";
 import EspressoSugarModal from "./components/EspressoSugarModal";
 import BarmanView from "./components/BarmanView";
-import AmbientBackground from "./components/AmbientBackground";
 import DynamicIslandHeader from "./components/DynamicIslandHeader";
 import ReceiptPrinter from "./components/ReceiptPrinter";
 import DynamicText from "./components/DynamicText";
 import PullCord from "./components/PullCord";
-import PriceFlow from "./components/PriceFlow";
 import SocialSelector from "./components/SocialSelector";
 import MaskRevealUp from "./components/smoothui/MaskRevealUp";
-import GlassCard from "./components/smoothui/GlassCard";
+
 import AppleInvites from "./components/smoothui/AppleInvites";
 import GooeyPopover from "./components/smoothui/GooeyPopover";
 import ItemDetailSheet from "./components/smoothui/ItemDetailSheet";
@@ -157,7 +158,81 @@ function isEspressoItem(item) {
   );
 }
 
-/* Vertical Big-Touch Liquid Glass Language Menu */
+/* Smart MP4 Background: hides <video> automatically in iOS Low Power Mode so no ▶ icon appears */
+function AmbientVideoBg({ isLight }) {
+  const videoRef = useRef(null);
+  const [videoAllowed, setVideoAllowed] = useState(true);
+
+  useEffect(() => {
+    const v = videoRef.current;
+    if (!v || !videoAllowed) return;
+
+    const tryPlay = () => {
+      const p = v.play();
+      if (p && typeof p.catch === "function") {
+        p.catch(() => {
+          // iOS Low Power Mode blocks autoplay -> remove <video> so native ▶ button never shows
+          setVideoAllowed(false);
+        });
+      }
+    };
+
+    tryPlay();
+
+    const onVisibility = () => {
+      if (!document.hidden && videoRef.current) {
+        tryPlay();
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => document.removeEventListener("visibilitychange", onVisibility);
+  }, [videoAllowed]);
+
+  return (
+    <div
+      aria-hidden="true"
+      className={cn(
+        "fixed inset-0 z-0 pointer-events-none overflow-hidden transition-opacity duration-500",
+        isLight ? "opacity-15" : "opacity-100"
+      )}
+    >
+      {/* Lightweight static poster layer underneath (always instant, zero CPU) */}
+      <div
+        className="absolute inset-0 bg-cover bg-center opacity-55"
+        style={{
+          backgroundImage: `url('/images/espresso-poster.jpg'), radial-gradient(circle at 50% 25%, #2b1810 0%, #09090A 80%)`
+        }}
+      />
+
+      {videoAllowed && (
+        <video
+          ref={videoRef}
+          autoPlay
+          loop
+          muted
+          playsInline
+          preload="metadata"
+          onError={() => setVideoAllowed(false)}
+          className="relative w-full h-full object-cover opacity-55"
+        >
+          <source src="/videos/espresso-bg.mp4" type="video/mp4" />
+        </video>
+      )}
+
+      {/* Contrast & Header protection vignette so gold text never washes out */}
+      <div
+        className="absolute inset-0"
+        style={{
+          background: isLight
+            ? "linear-gradient(180deg, rgba(247,243,235,0.82) 0%, rgba(247,243,235,0.68) 50%, rgba(247,243,235,0.92) 100%)"
+            : "radial-gradient(ellipse 95% 42% at 50% 12%, rgba(9,9,10,0.82) 0%, rgba(9,9,10,0.38) 65%, rgba(9,9,10,0.88) 100%)"
+        }}
+      />
+    </div>
+  );
+}
+
+/* De-Shape Liquid Glass Language Morph Pill */
 function LiquidLanguagePill({ lang, isLight, onSelectLang }) {
   const [expanded, setExpanded] = useState(false);
   const pillRef = useRef(null);
@@ -181,82 +256,66 @@ function LiquidLanguagePill({ lang, isLight, onSelectLang }) {
 
   return (
     <div ref={pillRef} dir="ltr" className="relative z-30 select-none">
-      {!expanded ? (
-        <button
-          type="button"
-          aria-label="Change Language"
-          onClick={() => {
-            unlockAudio();
-            playAddItem();
-            setExpanded(true);
-          }}
-          style={{
-            boxShadow: isLight
-              ? "0 10px 26px rgba(28, 25, 23, 0.12), inset 0 1px 0 rgba(255,255,255,0.9)"
-              : "0 14px 34px rgba(0, 0, 0, 0.75), inset 0 1px 0 rgba(255, 255, 255, 0.14)"
-          }}
-          className={cn(
-            "backdrop-blur-2xl border rounded-full flex items-center gap-2 px-3.5 py-2 text-xs font-extrabold active:scale-90 transition-transform",
-            isLight
-              ? "bg-[#FAF7F2]/95 border-stone-300/90 text-stone-900"
-              : "bg-[#11100E]/95 border-white/15 text-[#F5F1E8]"
-          )}
-        >
-          <svg
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="#C8A252"
-            strokeWidth="2"
-            className="w-4 h-4 shrink-0"
+      <LiquidGlass
+        borderRadius={expanded ? 22 : 999}
+        isLight={isLight}
+        className="select-none"
+      >
+        {!expanded ? (
+          <LiquidRippleButton
+            aria-label="Change Language"
+            onClick={() => {
+              unlockAudio();
+              playAddItem();
+              setExpanded(true);
+            }}
+            className={cn(
+              "relative z-10 flex items-center gap-2 px-3.5 py-2 text-xs font-extrabold rounded-full",
+              isLight ? "text-stone-900" : "text-[#F5F1E8]"
+            )}
           >
-            <circle cx="12" cy="12" r="9" />
-            <path d="M3.6 9h16.8M3.6 15h16.8M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18" />
-          </svg>
-          <span>{current.label}</span>
-          <span className="text-[10px] opacity-60">▾</span>
-        </button>
-      ) : (
-        <div
-          style={{
-            boxShadow: isLight
-              ? "0 18px 42px rgba(28, 25, 23, 0.2), inset 0 1px 0 rgba(255,255,255,0.95)"
-              : "0 22px 50px rgba(0, 0, 0, 0.9), inset 0 1px 0 rgba(255, 255, 255, 0.16)"
-          }}
-          className={cn(
-            "backdrop-blur-2xl border rounded-2xl p-1.5 flex flex-col gap-1.5 min-w-[138px]",
-            "animate-[fadeIn_160ms_ease-out]",
-            isLight
-              ? "bg-[#FAF7F2]/98 border-stone-300 text-stone-900"
-              : "bg-[#12110F]/98 border-white/20 text-[#F5F1E8]"
-          )}
-        >
-          {langOptions.map((item) => {
-            const active = item.code === lang;
-            const fullName = LANG_FULL_NAMES[item.code] || item.label;
-            return (
-              <button
-                key={item.code}
-                type="button"
-                onClick={() => {
-                  setExpanded(false);
-                  onSelectLang(item.code);
-                }}
-                className={cn(
-                  "w-full flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl text-xs font-extrabold transition-all active:scale-95",
-                  active
-                    ? "bg-gradient-to-b from-[#D7B363] to-[#B8903D] text-[#09090A] shadow-sm"
-                    : isLight
-                    ? "text-stone-700 hover:bg-stone-200/75"
-                    : "text-[#D8D0C5] hover:bg-white/[0.08]"
-                )}
-              >
-                <span>{fullName}</span>
-                {active && <span className="text-[11px]">✓</span>}
-              </button>
-            );
-          })}
-        </div>
-      )}
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="#C8A252"
+              strokeWidth="2"
+              className="w-4 h-4 shrink-0"
+            >
+              <circle cx="12" cy="12" r="9" />
+              <path d="M3.6 9h16.8M3.6 15h16.8M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18" />
+            </svg>
+            <span>{current.label}</span>
+            <span className="text-[10px] opacity-60">▾</span>
+          </LiquidRippleButton>
+        ) : (
+          <div className="relative z-10 p-1.5 flex flex-col gap-1.5 min-w-[144px]">
+            {langOptions.map((item) => {
+              const active = item.code === lang;
+              const fullName = LANG_FULL_NAMES[item.code] || item.label;
+              return (
+                <LiquidRippleButton
+                  key={item.code}
+                  onClick={() => {
+                    setExpanded(false);
+                    onSelectLang(item.code);
+                  }}
+                  className={cn(
+                    "w-full flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl text-xs font-extrabold transition-colors",
+                    active
+                      ? "bg-gradient-to-b from-[#fff0d4] to-[#e0a578] text-[#32190e] shadow-sm"
+                      : isLight
+                      ? "text-stone-800 hover:bg-stone-200/60"
+                      : "text-[#F5F1E8] hover:bg-white/[0.1]"
+                  )}
+                >
+                  <span>{fullName}</span>
+                  {active && <span className="text-[11px]">✓</span>}
+                </LiquidRippleButton>
+              );
+            })}
+          </div>
+        )}
+      </LiquidGlass>
     </div>
   );
 }
@@ -272,7 +331,7 @@ class AppErrorBoundary extends React.Component {
   render() {
     if (this.state.error) {
       return (
-        <div className="min-h-screen bg-[#09090A] text-[#F5F1E8] p-6 flex flex-col items-center justify-center text-center">
+        <div className="min-h-[100svh] bg-[#09090A] text-[#F5F1E8] p-6 flex flex-col items-center justify-center text-center">
           <p className="text-[#C8A252] font-bold text-lg mb-2">Café Le 14</p>
           <p className="text-xs text-red-400 font-mono max-w-md break-words">
             {String(this.state.error.message || this.state.error)}
@@ -295,11 +354,21 @@ function CafeLe14App() {
   const [table] = useState(() => getTableFromUrl());
   const [musicPlaying, setMusicPlaying] = useState(false);
   const [remoteTableBlock, setRemoteTableBlock] = useState(null);
+  const [hasScrolled, setHasScrolled] = useState(false);
 
   const t = UI_TEXT[lang] || UI_TEXT.ar;
   const gooeyText = GOOEY_LABELS[lang] || GOOEY_LABELS.ar;
   const dockCopy = LIVE_DOCK_COPY[lang] || LIVE_DOCK_COPY.ar;
   const isRtl = lang === "ar";
+
+  useEffect(() => {
+    const onScroll = () => {
+      setHasScrolled(window.scrollY > 85);
+    };
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
 
   useEffect(() => {
     initBgMusicAutoStart();
@@ -438,7 +507,6 @@ function CafeLe14App() {
       const prevStatus = prevStatusRef.current;
       const nextStatus = orderData.status;
 
-      // Play Apple Pay Original sound ONLY when barman accepts the order
       if (prevStatus && prevStatus !== nextStatus && nextStatus === "confirmed") {
         playOrderAccepted();
         showToast(t.orderAcceptedToast, false);
@@ -650,12 +718,17 @@ function CafeLe14App() {
   );
   const showSkeleton = loading || isLangSwitching;
 
+  // Dynamic Island stays hidden at the very top so the Hero Header is clean,
+  // and reveals smoothly once the user scrolls OR adds items / places an order
+  const showDynamicIsland = hasScrolled || draftCount > 0 || Boolean(liveOrder);
+
   return (
     <div
       dir={isRtl ? "rtl" : "ltr"}
+      data-theme={isLight ? "light" : "dark"}
       onPointerDownCapture={unlockAudio}
       className={cn(
-        "relative min-h-screen pb-40 transition-colors duration-300 selection:bg-[#C8A252] selection:text-[#09090A] overflow-x-hidden select-none [-webkit-touch-callout:none]",
+        "relative min-h-[100svh] pb-40 transition-colors duration-300 selection:bg-[#C8A252] selection:text-[#09090A] overflow-x-hidden select-none [-webkit-touch-callout:none]",
         isLight
           ? "bg-[#F7F3EB] text-stone-900"
           : "bg-[#09090A] text-[#F5F1E8]"
@@ -677,49 +750,73 @@ function CafeLe14App() {
         }
       `}</style>
 
-      {!isLight && <AmbientBackground />}
+      {/* 720p MP4 Background Video with Low Power Mode protection */}
+      <AmbientVideoBg isLight={isLight} />
 
-      <DynamicIslandHeader
-        table={table}
-        lang={lang}
-        isLight={isLight}
-        liveOrder={liveOrder}
-        draftCount={draftCount}
-        draftTotal={draftTotal}
-        ticketTorn={ticketHidden}
-        musicPlaying={musicPlaying}
-        onToggleMusic={handleToggleMusic}
-        onShowTicket={() => {
-          unlockAudio();
-          playAddItem();
-          setTicketHidden(false);
+      {/* Dynamic Island: appears cleanly once user scrolls or interacts */}
+      <div
+        style={{
+          transform: showDynamicIsland
+            ? "translate3d(0, 0, 0)"
+            : "translate3d(0, -120%, 0)",
+          opacity: showDynamicIsland ? 1 : 0,
+          transition:
+            "transform 380ms cubic-bezier(0.22, 1.14, 0.36, 1), opacity 240ms ease",
+          pointerEvents: showDynamicIsland ? "auto" : "none"
         }}
-        onCancelOrder={handleCancelOrder}
-      />
+        className="fixed top-0 left-0 right-0 z-50"
+      >
+        <DynamicIslandHeader
+          table={table}
+          lang={lang}
+          isLight={isLight}
+          liveOrder={liveOrder}
+          draftCount={draftCount}
+          draftTotal={draftTotal}
+          ticketTorn={ticketHidden}
+          musicPlaying={musicPlaying}
+          onToggleMusic={handleToggleMusic}
+          onShowTicket={() => {
+            unlockAudio();
+            playAddItem();
+            setTicketHidden(false);
+          }}
+          onCancelOrder={handleCancelOrder}
+        />
+      </div>
 
-      <div className="relative z-10 max-w-md mx-auto px-4 pt-14">
-        {/* Balanced Header: Vertical Language Pill | Expanding Crown Logo | Minimal PullCord */}
-        <header className="relative pt-1 pb-4 flex flex-col items-center text-center">
-          <div dir="ltr" className="absolute top-1.5 left-0 z-30">
+      <div className="relative z-10 max-w-md mx-auto px-4 pt-5">
+        {/* Clean Uncluttered Hero Header */}
+        <header className="relative pt-1 pb-6 flex flex-col items-center text-center">
+          <div dir="ltr" className="w-full flex items-center justify-between mb-1">
             <LiquidLanguagePill
               lang={lang}
               isLight={isLight}
               onSelectLang={handleLanguageChange}
             />
+
+            <div className="relative -mt-2">
+              <PullCord isLight={isLight} onToggle={handleThemeToggle} />
+            </div>
           </div>
 
-          <div dir="ltr" className="absolute top-0 right-0 z-20">
-            <PullCord isLight={isLight} onToggle={handleThemeToggle} />
-          </div>
-
-          <div className="flex items-center justify-center le14-hero-logo-expand">
+          <div className="relative flex items-center justify-center -mt-3 le14-hero-logo-expand">
+            {/* Soft warm radial glow behind logo so it pops cleanly */}
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute w-36 h-36 rounded-full blur-2xl opacity-35"
+              style={{
+                background:
+                  "radial-gradient(circle, rgba(200,162,82,0.55) 0%, transparent 70%)"
+              }}
+            />
             <TransparentLogo
               alt="Café Le 14"
-              className="w-24 h-24 object-contain select-none"
+              className="relative w-32 h-32 object-contain select-none drop-shadow-[0_10px_24px_rgba(0,0,0,0.75)]"
             />
           </div>
 
-          <div className="-mt-1 min-w-[220px] h-7 flex items-center justify-center overflow-hidden">
+          <div className="-mt-1.5 min-w-[240px] h-8 flex items-center justify-center overflow-hidden">
             <DynamicText
               mode="cycle"
               words={[
@@ -731,14 +828,17 @@ function CafeLe14App() {
               ]}
               interval={2600}
               loop={true}
-              className="font-luxury text-[22px] font-bold text-[#C8A252] tracking-wide whitespace-nowrap"
+              className="font-luxury text-[25px] font-bold text-[#D7B363] tracking-wide whitespace-nowrap drop-shadow-[0_2px_10px_rgba(0,0,0,0.85)]"
             />
           </div>
 
           <p
+            style={{
+              textShadow: isLight ? "none" : "0 2px 10px rgba(0, 0, 0, 0.9)"
+            }}
             className={cn(
-              "font-luxury text-[10px] tracking-[0.24em] uppercase mt-0.5",
-              isLight ? "text-stone-500" : "text-[#8E867B]"
+              "font-luxury text-[11px] font-semibold tracking-[0.26em] uppercase mt-1",
+              isLight ? "text-stone-700" : "text-[#D9C39E]"
             )}
           >
             Salon de Thé • Lounge
@@ -758,31 +858,33 @@ function CafeLe14App() {
           </div>
         )}
 
-        {/* Featured Section */}
-        {showSkeleton ? (
-          <div className="mb-5">
-            <div className="flex items-center justify-between mb-2">
-              <div className="w-28 h-4 rounded skeleton-shimmer" />
-              <div className="w-10 h-3 rounded skeleton-shimmer" />
+        {/* Featured Section (Full-bleed wider stage) */}
+        <div className="-mx-4 mb-6">
+          {showSkeleton ? (
+            <div className="px-4">
+              <div className="flex items-center justify-between mb-2.5">
+                <div className="w-32 h-4 rounded skeleton-shimmer" />
+                <div className="w-12 h-3 rounded skeleton-shimmer" />
+              </div>
+              <div className="h-[248px] flex items-center justify-center gap-3 overflow-hidden">
+                <div className="w-[140px] h-[196px] rounded-[22px] skeleton-shimmer opacity-55" />
+                <div className="w-[196px] h-[238px] rounded-[26px] skeleton-shimmer border border-[#C8A252]/35" />
+                <div className="w-[140px] h-[196px] rounded-[22px] skeleton-shimmer opacity-55" />
+              </div>
             </div>
-            <div className="h-[206px] flex items-center justify-center gap-3 overflow-hidden">
-              <div className="w-[125px] h-[164px] rounded-[20px] skeleton-shimmer opacity-55" />
-              <div className="w-[154px] h-[194px] rounded-[22px] skeleton-shimmer border border-[#C8A252]/30" />
-              <div className="w-[125px] h-[164px] rounded-[20px] skeleton-shimmer opacity-55" />
-            </div>
-          </div>
-        ) : (
-          featuredItems.length > 0 && (
-            <AppleInvites
-              items={featuredItems}
-              lang={lang}
-              isLight={isLight}
-              interval={3200}
-              onSelect={handleSelectMenuItem}
-              onLongPress={handleLongPressItem}
-            />
-          )
-        )}
+          ) : (
+            featuredItems.length > 0 && (
+              <AppleInvites
+                items={featuredItems}
+                lang={lang}
+                isLight={isLight}
+                interval={3200}
+                onSelect={handleSelectMenuItem}
+                onLongPress={handleLongPressItem}
+              />
+            )
+          )}
+        </div>
 
         {/* Clean Direct Menu Grid */}
         <div>
@@ -816,14 +918,14 @@ function CafeLe14App() {
               ))}
             </div>
           ) : menu.length === 0 ? (
-            <GlassCard
-              radius={20}
-              isLight={isLight}
-              className="p-10 text-center text-sm opacity-75"
-            >
-              {t.noResults}
-            </GlassCard>
-          ) : (
+          <LiquidGlass
+            borderRadius={20}
+            isLight={isLight}
+            className="p-1x0 text-center text-sm opacity-75"
+          >
+            {t.noResults}
+          </LiquidGlass>
+        ) : (
             <div className="grid grid-cols-2 gap-x-4 gap-y-6">
               {menu.map((item, index) => {
                 const uniqueKey = `${lang}-${item.dbKey || item.id}`;
@@ -861,7 +963,7 @@ function CafeLe14App() {
         <SocialSelector />
       </div>
 
-      {/* Liquid Glass Bottom Draft Bar (Safi) */}
+      {/* De-Shape Liquid Glass Bottom Draft Bar (Safi) */}
       <div
         dir={isRtl ? "rtl" : "ltr"}
         style={{
@@ -874,49 +976,49 @@ function CafeLe14App() {
           willChange: "transform, opacity"
         }}
         className={cn(
-          "fixed bottom-4 left-4 right-4 max-w-md mx-auto z-40",
+          "fixed bottom-4 left-3 right-3 max-w-md mx-auto z-40",
           showSafiBar ? "pointer-events-auto" : "pointer-events-none"
         )}
       >
-        <GlassCard radius={22} isLight={isLight} className="p-3">
-          <div className="flex items-center gap-3">
-            <GooeyPopover
-              triggerLabel={t.clearDraft}
-              cancelLabel={gooeyText.cancel}
-              confirmLabel={gooeyText.confirm}
-              isLight={isLight}
-              onConfirm={() => {
-                unlockAudio();
-                playOrderRefused();
-                setDraftItems([]);
-              }}
-            />
-
-            <div className="flex-1">
-              <span className="text-[11px] opacity-75 block tabular-nums">
-                {displayTable} • {draftCount} {t.itemsCount}
-              </span>
-              <PriceFlow
-                value={draftTotal}
-                suffix={t.currency}
-                className="text-base font-extrabold text-[#C8A252]"
+        <LiquidDock borderRadius={26} isLight={isLight} className='px-3.5 py-2.5'>
+          <div className="relative z-10 flex items-center gap-2 sm:gap-3">
+            <div className="shrink-0">
+              <GooeyPopover
+                triggerLabel={t.clearDraft}
+                cancelLabel={gooeyText.cancel}
+                confirmLabel={gooeyText.confirm}
+                isLight={isLight}
+                onConfirm={() => {
+                  unlockAudio();
+                  playOrderRefused();
+                  setDraftItems([]);
+                }}
               />
             </div>
 
-            <button
-              type="button"
+            <div className="flex-1 min-w-0">
+              <span className="text-[11px] opacity-80 block truncate tabular-nums">
+                {displayTable} •{" "}
+                <NumberFlow value={draftCount} className="font-bold" />{" "}
+                {t.itemsCount}
+              </span>
+              <div className="text-base font-extrabold text-[#C8A252] tabular-nums">
+                <NumberFlow value={draftTotal} suffix={` ${t.currency}`} />
+              </div>
+            </div>
+
+            <LiquidRippleButton
               disabled={sendingOrder}
               onClick={handleSafiSubmit}
-              className="px-7 py-3 rounded-xl bg-gradient-to-b from-[#D7B363] to-[#B8903D] text-[#09090A] font-extrabold text-base tracking-wide active:scale-95 transition-transform shadow-[0_8px_22px_rgba(200,162,82,0.38)]"
+              className="shrink-0 px-5 sm:px-7 py-3 rounded-xl bg-gradient-to-b from-[#fff0d4] to-[#e0a578] text-[#32190e] font-extrabold text-base tracking-wide shadow-[0_8px_22px_rgba(200,162,82,0.38)]"
             >
               {t.safiBtn}
-            </button>
+            </LiquidRippleButton>
           </div>
-        </GlassCard>
+        </LiquidDock>
       </div>
 
-      {/* Floating Liquid Cancel / Ticket Dock (Always accessible at bottom, sits above printer backdrop when pending) */}
-      {/* Floating Liquid Cancel / Ticket Dock (Zero dots, high-contrast solid glass) */}
+      {/* Floating De-Shape Liquid Glass Order Status Dock */}
       <div
         dir={isRtl ? "rtl" : "ltr"}
         style={{
@@ -929,24 +1031,19 @@ function CafeLe14App() {
           willChange: "transform, opacity"
         }}
         className={cn(
-          "fixed bottom-4 left-4 right-4 max-w-md mx-auto z-[60]",
+          "fixed bottom-4 left-3 right-3 max-w-md mx-auto z-[60]",
           showLiveOrderDock ? "pointer-events-auto" : "pointer-events-none"
         )}
       >
-        <div
-          style={{
-            boxShadow: isLight
-              ? "0 18px 42px rgba(28, 25, 23, 0.2), inset 0 1px 0 rgba(255,255,255,0.95)"
-              : "0 20px 48px rgba(0, 0, 0, 0.92), inset 0 1px 0 rgba(255, 255, 255, 0.14)"
-          }}
+        <LiquidGlass
+          borderRadius={28}
+          isLight={isLight}
           className={cn(
-            "rounded-[24px] p-3.5 backdrop-blur-2xl border",
-            isLight
-              ? "bg-[#FAF7F2]/[0.97] border-stone-300 text-stone-900"
-              : "bg-[#12110F]/[0.97] border-white/15 text-[#F5F1E8]"
+            "p-3.5",
+            isLight ? "text-stone-900" : "text-[#F5F1E8]"
           )}
         >
-          <div className="flex items-center justify-between gap-2.5">
+          <div className="relative z-10 flex items-center justify-between gap-2.5">
             <div className="min-w-0 flex-1">
               <span
                 className={cn(
@@ -964,38 +1061,45 @@ function CafeLe14App() {
                   ? dockCopy.confirmedTitle
                   : dockCopy.pendingTitle}
               </span>
-              <span className="text-[11px] opacity-75 block mt-0.5 tabular-nums">
-                {displayTable} • {liveOrder?.total || 0} {t.currency}
+              <span className="text-[11px] opacity-80 block mt-0.5 tabular-nums">
+                {displayTable} •{" "}
+                <NumberFlow
+                  value={liveOrder?.total || 0}
+                  suffix={` ${t.currency}`}
+                />
               </span>
             </div>
 
             <div className="flex items-center gap-2 shrink-0">
               {ticketHidden && (
-                <button
-                  type="button"
+                <LiquidRippleButton
                   onClick={() => {
                     unlockAudio();
                     playAddItem();
                     setTicketHidden(false);
                   }}
-                  className="px-3.5 py-2.5 rounded-xl bg-gradient-to-b from-[#D7B363] to-[#B8903D] text-[#09090A] text-xs font-extrabold active:scale-95 transition-transform shadow"
+                  className="px-3.5 py-2.5 rounded-xl bg-gradient-to-b from-[#fff0d4] to-[#e0a578] text-[#32190e] text-xs font-extrabold shadow"
                 >
                   {dockCopy.viewTicket}
-                </button>
+                </LiquidRippleButton>
               )}
 
               {isOrderPending && (
-                <button
-                  type="button"
+                <LiquidRippleButton
                   onClick={handleCancelOrder}
-                  className="px-4 py-2.5 rounded-xl bg-red-500/20 border border-red-500/45 text-red-400 text-xs font-extrabold hover:bg-red-500/30 active:scale-95 transition-transform"
+                  className={cn(
+                    "px-4 py-2.5 rounded-xl text-xs font-extrabold border transition-colors",
+                    isLight
+                      ? "bg-[#EFE5D8]/90 border-[#875332]/35 text-[#4A2518] hover:bg-[#E5D6C3]"
+                      : "bg-[#231714]/90 border-[#C8A252]/30 text-[#E5C7B4] hover:bg-[#2F1E19]"
+                  )}
                 >
                   {dockCopy.cancelOrder}
-                </button>
+                </LiquidRippleButton>
               )}
             </div>
           </div>
-        </div>
+        </LiquidGlass>
       </div>
 
       <EspressoSugarModal
