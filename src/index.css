@@ -1,4 +1,4 @@
-@tailwind base;
+﻿@tailwind base;
 @tailwind components;
 @tailwind utilities;
 
@@ -136,3 +136,365 @@
     scroll-behavior: auto !important;
   }
 }
+/* Adaptive Android 60 FPS GPU optimization: keeps all animations smooth without heavy multi-layer blur */
+html[data-perf-tier="android-fast"] .backdrop-blur-2xl,
+html[data-perf-tier="android-fast"] .backdrop-blur-xl,
+html[data-perf-tier="android-fast"] .backdrop-blur-md {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
+@keyframes le14-slide-shimmer {
+  0% { background-position: 200% center; }
+  100% { background-position: -200% center; }
+}
+.le14-slide-shimmer {
+  background: linear-gradient(
+    90deg,
+    rgba(232, 197, 116, 0.35) 0%,
+    rgba(255, 248, 225, 0.98) 50%,
+    rgba(232, 197, 116, 0.35) 100%
+  );
+  background-size: 200% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: le14-slide-shimmer 2.1s linear infinite;
+}
+
+.loading-shimmer {
+  --x: 100%;
+  background: linear-gradient(
+    90deg,
+    rgba(201, 166, 91, 0.36) 0%,
+    rgba(201, 166, 91, 0.36) calc(var(--x) - 22%),
+    rgba(235, 224, 198, 0.96) var(--x),
+    rgba(201, 166, 91, 0.36) calc(var(--x) + 22%),
+    rgba(201, 166, 91, 0.36) 100%
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* Strip any glowing text-shadows or harsh yellow/red glow halos across the app */
+h1, h2, h3, p, span, button, a {
+  text-shadow: none !important;
+}
+
+
+.gradient-mask-t-0 {
+  -webkit-mask-image: linear-gradient(to top, rgba(0, 0, 0, 1) 0%, rgba(0, 0, 0, 0.72) 45%, rgba(0, 0, 0, 0) 100%);
+  mask-image: linear-gradient(to top, rgba(0, 0, 0, 1) 0%, rgba(0, 0, 0, 0.72) 45%, rgba(0, 0, 0, 0) 100%);
+}
+
+
+/* LE14_IOS_MOTION_V2 */
+
+@keyframes le14AppleShimmer {
+  from { background-position: 180% center; }
+  to { background-position: -80% center; }
+}
+
+.le14-slide-shimmer,
+.loading-shimmer {
+  background-image: linear-gradient(
+    110deg,
+    #a39a88 20%,
+    #c4b69b 38%,
+    #ffffff 50%,
+    #d9c69e 62%,
+    #a39a88 80%
+  );
+  background-size: 250% 100%;
+  background-clip: text;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: le14AppleShimmer 2.8s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .le14-slide-shimmer,
+  .loading-shimmer {
+    animation: none;
+    background: none;
+    -webkit-text-fill-color: currentColor;
+  }
+}
+
+
+
+/* LE14_IOS_SLIDER_V3 */
+
+.le14-ios-track {
+  isolation: isolate;
+  backdrop-filter: blur(22px) saturate(160%);
+  -webkit-backdrop-filter: blur(22px) saturate(160%);
+  box-shadow:
+    inset 0 1px 1px rgba(255,255,255,.20),
+    inset 0 -1px 1px rgba(255,255,255,.06),
+    0 12px 32px rgba(0,0,0,.22);
+}
+
+.le14-ios-dark {
+  background: linear-gradient(
+    145deg,
+    rgba(76,72,65,.62),
+    rgba(22,21,19,.82)
+  );
+  border-color: rgba(255,255,255,.22);
+}
+
+.le14-ios-light {
+  background: rgba(245,245,245,.72);
+  border-color: rgba(120,120,120,.20);
+}
+
+.le14-ios-thumb {
+  z-index: 5;
+  background: linear-gradient(
+    145deg,
+    #ffffff 0%,
+    #f2efe9 55%,
+    #d7d3cb 100%
+  );
+  border: 1px solid rgba(255,255,255,.95);
+  box-shadow:
+    inset 0 1px 2px #ffffff,
+    0 4px 12px rgba(0,0,0,.25);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.le14-ios-thumb:focus-visible {
+  outline: 2px solid #C9A65B;
+  outline-offset: 3px;
+}
+
+.le14-ios-thumb svg {
+  stroke-width: 2.8;
+}
+
+.le14-ios-fill {
+  background: linear-gradient(
+    90deg,
+    #a78a50,
+    #d8bd83
+  );
+}
+
+.le14-ios-label {
+  letter-spacing: -.025em;
+  background-image: linear-gradient(
+    105deg,
+    #99958e 25%,
+    #99958e 40%,
+    #ffffff 50%,
+    #99958e 60%,
+    #99958e 75%
+  );
+  background-size: 250% 100%;
+  background-clip: text;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: le14-ios-shine 2.6s linear infinite;
+}
+
+.le14-ios-light .le14-ios-label {
+  background-image: linear-gradient(
+    105deg,
+    #777 35%,
+    #222 50%,
+    #777 65%
+  );
+}
+
+[data-phase="dragging"] .le14-ios-label,
+[data-phase="confirming"] .le14-ios-label {
+  animation-play-state: paused;
+}
+
+@keyframes le14-ios-shine {
+  from { background-position: 150% center; }
+  to { background-position: -100% center; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .le14-ios-label {
+    animation: none;
+    background: none;
+    -webkit-text-fill-color: currentColor;
+  }
+}
+
+
+
+/* LE14_UNIFIED_DOCK_V4 */
+
+.le14-unified-dock {
+  width: min(356px, 100%);
+  transition: width .45s
+    cubic-bezier(.34,1.4,.5,1);
+}
+
+.le14-unified-dock[data-compact="true"] {
+  width: 150px;
+}
+
+.le14-unified-dock .le14-ios-label {
+  transition: opacity .2s ease;
+}
+
+.le14-unified-dock[data-compact="true"]
+.le14-ios-label {
+  visibility: hidden;
+  opacity: 0 !important;
+}
+
+.le14-compact-price {
+  position: absolute;
+  inset: 0 8px 0 68px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity .2s ease;
+  color: #eee;
+}
+
+[data-compact="true"] .le14-compact-price {
+  opacity: 1;
+}
+
+.le14-ios-light .le14-compact-price {
+  color: #222;
+}
+
+@media(prefers-reduced-motion:reduce) {
+  .le14-unified-dock,
+  .le14-compact-price {
+    transition: none;
+  }
+}
+
+
+/* LE14_THERMAL_PRO */
+
+.le14-thermal-pro {
+  box-sizing: border-box;
+  height: 108px;
+  min-height: 108px;
+  padding: 13px 15px 48px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  direction: ltr;
+  border-radius: 19px;
+  border: 1px solid rgba(255,255,255,.20);
+  background: linear-gradient(
+    160deg,
+    #484744 0%,
+    #292826 34%,
+    #1c1b19 75%,
+    #111110 100%
+  );
+  box-shadow:
+    inset 0 1px 1px rgba(255,255,255,.30),
+    inset 0 -3px 4px rgba(0,0,0,.45),
+    0 12px 20px rgba(0,0,0,.40);
+}
+
+.le14-thermal-display {
+  min-width: 0;
+  flex: 1;
+  height: 34px;
+  padding: 0 11px;
+  border-radius: 8px;
+  color: #e0cfaa;
+  background: #101310;
+  border: 1px solid #474a42;
+  box-shadow:
+    inset 0 2px 5px rgba(0,0,0,.6);
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.le14-thermal-pro > button {
+  position: relative;
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(
+    145deg,#444340,#242321
+  );
+  border: 1px solid rgba(255,255,255,.13);
+  border-radius: 9px;
+  color: #e6e3dc;
+  cursor: pointer;
+}
+
+.le14-thermal-pro::before {
+  content: "LE 14 / THERMAL";
+  position: absolute;
+  left: 17px;
+  bottom: 34px;
+  font-family: system-ui, sans-serif;
+  font-weight: 600;
+  font-size: 8px;
+  letter-spacing: 2px;
+  color: #a29f97;
+  pointer-events: none;
+}
+
+.le14-thermal-pro::after {
+  content: "";
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 9px;
+  height: 17px;
+  border-radius: 5px;
+  border: 1px solid #55534f;
+  background: linear-gradient(
+    to bottom,
+    #050505,
+    #090909 45%,
+    #3b3935
+  );
+  box-shadow:
+    inset 0 3px 5px #000,
+    0 1px 0 rgba(255,255,255,.10);
+  pointer-events: none;
+}
+
+.le14-thermal-paper {
+  margin-inline: auto;
+}
+
+.le14-thermal-pro[data-printing="true"]
+.le14-thermal-display {
+  border-color: #80704c;
+}
+
+.le14-thermal-pro[data-printing="true"]
+.le14-thermal-display > span:first-child {
+  animation: le14PrinterLED .65s ease-in-out infinite;
+}
+
+@keyframes le14PrinterLED {
+  0%,100% { opacity: 1; }
+  50% { opacity: .35; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .le14-thermal-display > span {
+    animation: none !important;
+  }
+}
+

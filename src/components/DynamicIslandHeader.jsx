@@ -1,340 +1,453 @@
-import React, { useLayoutEffect, useRef, useState } from "react";
+import React, { useState, useRef, useEffect, forwardRef } from "react";
+import { motion, AnimatePresence, useReducedMotion } from "motion/react";
+import NumberFlow from "@number-flow/react";
+import { LANGUAGES, UI_TEXT, formatTableLabel } from "../data/translations";
+import { APPLE_SPRING, TACTILE_SPRING } from "./motion/CafeMotionSystem";
 import { cn } from "../utils/cn";
-import {
-  UI_TEXT,
-  LANGUAGES,
-  formatTableLabel
-} from "../data/translations";
-import TransparentLogo from "./TransparentLogo";
 
-const TABLE_COUNT = 10;
+const FALLBACK_LANGS = [
+  { code: "ar", label: "العربية", short: "AR" },
+  { code: "fr", label: "Français", short: "FR" },
+  { code: "en", label: "English", short: "EN" },
+  { code: "it", label: "Italiano", short: "IT" }
+];
 
-const reducedMotion =
-  typeof window !== "undefined" &&
-  window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+const SEARCH_PLACEHOLDER = {
+  ar: "ابحث عن قهوة أو مشروب...",
+  fr: "Rechercher un café, thé...",
+  en: "Search coffee, drinks...",
+  it: "Cerca caffè, bevande..."
+};
 
-const TRANSITION_MS = reducedMotion ? 0 : 300;
+/* Smooth UI inspired animated audio waves icon (replaces static pause icon) */
+function AnimatedAudioWaves({ playing, isLight }) {
+  const prefersReduced = useReducedMotion();
+  const bars = [
+    { peak: [0.35, 1, 0.45, 0.85, 0.35], duration: 0.95, delay: 0 },
+    { peak: [0.6, 0.35, 1, 0.5, 0.6], duration: 0.82, delay: 0.14 },
+    { peak: [0.4, 0.9, 0.35, 1, 0.4], duration: 1.05, delay: 0.08 },
+    { peak: [0.75, 0.4, 0.85, 0.35, 0.75], duration: 0.88, delay: 0.2 }
+  ];
 
-function IslandIconButton({ className = "", children, ...props }) {
   return (
-    <button
-      type="button"
-      className={cn(
-        "grid size-9 shrink-0 cursor-pointer place-items-center rounded-full text-[#C8A252] transition-colors hover:bg-white/10 active:scale-90",
-        className
-      )}
-      {...props}
+    <span
+      aria-hidden="true"
+      className="inline-flex items-center justify-center gap-[2.5px] w-4 h-4"
     >
-      {children}
-    </button>
+      {bars.map((bar, idx) => (
+        <motion.span
+          key={idx}
+          initial={false}
+          animate={
+            playing && !prefersReduced
+              ? { scaleY: bar.peak }
+              : { scaleY: playing ? 0.75 : 0.28 }
+          }
+          transition={
+            playing && !prefersReduced
+              ? {
+                  duration: bar.duration,
+                  repeat: Infinity,
+                  ease: "easeInOut",
+                  delay: bar.delay
+                }
+              : APPLE_SPRING
+          }
+          style={{ originY: 0.5 }}
+          className={cn(
+            "w-[2.4px] h-3.5 rounded-full transition-colors",
+            playing
+              ? "bg-[#E8C574]"
+              : isLight
+              ? "bg-stone-500"
+              : "bg-stone-400"
+          )}
+        />
+      ))}
+    </span>
   );
 }
 
+/* ForwardRef button so AnimatePresence never triggers React ref warnings */
+export const IslandIconButton = forwardRef(function IslandIconButton(
+  { onClick, ariaLabel, isLight, active = false, className, children, ...rest },
+  ref
+) {
+  return (
+    <motion.button
+      ref={ref}
+      type="button"
+      aria-label={ariaLabel}
+      whileTap={{ scale: 0.88 }}
+      transition={TACTILE_SPRING}
+      onClick={onClick}
+      className={cn(
+        "relative w-8 h-8 rounded-full flex items-center justify-center shrink-0 transition-colors select-none",
+        active
+          ? "bg-[#D7B363]/22 text-[#F5F2EB] border border-white/25"
+          : isLight
+          ? "bg-stone-200/80 text-stone-800 hover:bg-stone-300/80"
+          : "bg-white/[0.07] text-[#F5F1E8] hover:bg-white/[0.13]",
+        className
+      )}
+      {...rest}
+    >
+      {children}
+    </motion.button>
+  );
+});
+
 export default function DynamicIslandHeader({
-  table,
+  table = "طاولة 1",
   lang = "ar",
   isLight = false,
+  liveOrder = null,
+  draftCount = 0,
+  draftTotal = 0,
+  ticketTorn = false,
   musicPlaying = false,
-  onToggleMusic,
-  onChangeLang,
-  onSelectTable,
-  search = "",
+  searchQuery = "",
+  onSearchChange,
   onSearch,
-  prompt = ""
+  onSelectLang,
+  onLanguageChange,
+  onToggleMusic,
+  onShowTicket,
+  onCancelOrder
 }) {
-  const [mode, setMode] = useState("home");
-  const wrapRef = useRef(null);
-  const searchInput = useRef(null);
-  const tableTrigger = useRef(null);
-  const langTrigger = useRef(null);
-  const searchTrigger = useRef(null);
-  const returnFocus = useRef(null);
+  const [langMenuOpen, setLangMenuOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const searchInputRef = useRef(null);
+  const islandRef = useRef(null);
 
   const t = UI_TEXT[lang] || UI_TEXT.ar;
-  const currentLang =
-    LANGUAGES.find((l) => l.code === lang) || LANGUAGES[0];
+  const isRtl = lang === "ar";
   const displayTable = formatTableLabel(table, lang);
 
-  useLayoutEffect(() => {
-    if (mode === "search") {
-      searchInput.current?.focus({ preventScroll: true });
-    } else if (returnFocus.current) {
-      const trigger = {
-        table: tableTrigger,
-        search: searchTrigger,
-        language: langTrigger
-      }[returnFocus.current];
-      trigger?.current?.focus({ preventScroll: true });
-      returnFocus.current = null;
-    }
-  }, [mode]);
+  const langList =
+    Array.isArray(LANGUAGES) && LANGUAGES.length > 0 ? LANGUAGES : FALLBACK_LANGS;
 
-  const close = () => {
-    if (mode === "home") return;
-    returnFocus.current = mode;
-    if (mode === "search") onSearch("");
-    setMode("home");
+  const currentLangObj =
+    langList.find((l) => l.code === lang) || langList[0];
+
+  const handleLangPick = (code) => {
+    setLangMenuOpen(false);
+    onLanguageChange?.(code);
+    onSelectLang?.(code);
   };
 
-  useLayoutEffect(() => {
-    if (mode === "home") return undefined;
-    const onDocClick = (e) => {
-      if (wrapRef.current && !wrapRef.current.contains(e.target)) close();
-    };
-    const onKey = (e) => e.key === "Escape" && close();
-    document.addEventListener("mousedown", onDocClick);
-    document.addEventListener("touchstart", onDocClick);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("mousedown", onDocClick);
-      document.removeEventListener("touchstart", onDocClick);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [mode]);
+  const handleSearchUpdate = (val) => {
+    onSearchChange?.(val);
+    onSearch?.(val);
+  };
 
-  const isDark = !isLight;
-  const borderColor = isDark ? "border-white/[0.12]" : "border-stone-300/90";
-  const bgColor = isDark ? "bg-[#0B0A09]/95" : "bg-[#FAF7F2]/95";
-  const textColor = isDark ? "text-[#F5F1E8]" : "text-stone-900";
-  const goldColor = isDark ? "text-[#C8A252]" : "text-[#7A5B1E]";
+  useEffect(() => {
+    if (searchOpen) {
+      const timer = setTimeout(() => searchInputRef.current?.focus(), 60);
+      return () => clearTimeout(timer);
+    }
+  }, [searchOpen]);
+
+  useEffect(() => {
+    if (!langMenuOpen && !searchOpen) return;
+    const handleOutside = (e) => {
+      if (islandRef.current && !islandRef.current.contains(e.target)) {
+        setLangMenuOpen(false);
+        if (!searchQuery.trim()) setSearchOpen(false);
+      }
+    };
+    document.addEventListener("pointerdown", handleOutside);
+    return () => document.removeEventListener("pointerdown", handleOutside);
+  }, [langMenuOpen, searchOpen, searchQuery]);
+
+  const isExpanded = langMenuOpen || searchOpen;
 
   return (
     <div
-      dir="ltr"
-      className="fixed top-2.5 left-0 right-0 z-40 flex justify-center px-2 pointer-events-none select-none"
+      dir={isRtl ? "rtl" : "ltr"}
+      className="w-full pt-2.5 px-3 flex justify-center pointer-events-none"
     >
-      <div
-        ref={wrapRef}
-        dir="rtl"
+      <motion.div
+        ref={islandRef}
+        layout
+        transition={APPLE_SPRING}
         className={cn(
-          "pointer-events-auto relative mx-auto flex items-center overflow-hidden rounded-full",
-          borderColor,
-          bgColor,
-          textColor,
-          "transition-[width,height]",
-          "duration-[300ms]",
-          "ease-[cubic-bezier(.18,1.2,.34,1)]",
-          mode === "home"
-            ? "h-[52px] w-[94%] max-w-[380px]"
-            : "h-[60px] w-full max-w-[480px]",
-          "shadow-[0_14px_32px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,231,186,0.12)] backdrop-blur-xl"
+          "pointer-events-auto relative overflow-hidden border backdrop-blur-2xl shadow-[0_14px_34px_rgba(0,0,0,0.65)]",
+          isExpanded
+            ? "w-full max-w-[390px] rounded-[26px]"
+            : "w-auto max-w-[95vw] rounded-full",
+          isLight
+            ? "bg-white/88 border-stone-300/90 text-stone-900"
+            : "bg-[#110E0B]/88 border-white/25 text-[#F5F1E8]"
         )}
       >
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 overflow-hidden rounded-full"
-        >
-          <div
-            className="absolute inset-0 bg-[linear-gradient(170deg,rgba(255,223,163,0.14)_0%,transparent_40%,transparent_70%,rgba(198,138,59,0.08)_100%)]"
-          />
-          <div
-            className="absolute inset-x-[15%] top-0 h-px bg-[linear-gradient(90deg,transparent,rgba(255,229,175,0.55),transparent)]"
-          />
-          {mode !== "home" && (
-            <div
-              key={mode}
-              className="absolute inset-0 animate-islandSheen bg-[linear-gradient(90deg,transparent_28%,rgba(255,219,155,0.25)_49%,transparent_70%)]"
-            />
-          )}
-        </div>
+        {/* Top Compact Island Row */}
+        <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 min-h-[44px]">
+          {/* Left: Animated Audio Waves Toggle */}
+          <IslandIconButton
+            isLight={isLight}
+            active={musicPlaying}
+            ariaLabel={musicPlaying ? "Mute ambient music" : "Play ambient music"}
+            onClick={onToggleMusic}
+          >
+            <AnimatedAudioWaves playing={musicPlaying} isLight={isLight} />
+          </IslandIconButton>
 
-        <div
-          key={mode}
-          className="relative w-full animate-islandContent"
-          style={{ transition: "opacity 300ms ease" }}
-        >
-          {mode === "home" && (
-            <div className="flex items-center gap-2 px-1">
-              <button
-                ref={langTrigger}
-                type="button"
-                aria-label="Change language"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setMode("language");
-                }}
-                className={cn(
-                  "inline-flex h-9 shrink-0 items-center gap-0.5 rounded-full border border-white/10 bg-white/5 px-2.5 text-[11px] font-black",
-                  goldColor,
-                  "transition-colors hover:bg-white/10"
-                )}
+          {/* Center: Locked QR Table Badge + Interactive Language Switcher Pill */}
+          <div className="flex items-center gap-1.5 min-w-0">
+            {/* Read-Only Table Pill (locked from QR URL) */}
+            <span
+              className={cn(
+                "px-2.5 py-1 rounded-full text-[11px] font-extrabold tracking-wide whitespace-nowrap border tabular-nums",
+                isLight
+                  ? "bg-stone-100 border-stone-300/80 text-stone-800"
+                  : "bg-white/[0.06] border-white/12 text-[#F5F2EB]"
+              )}
+            >
+              {displayTable}
+            </span>
+
+            {/* Interactive Language Switcher Trigger */}
+            <motion.button
+              type="button"
+              whileTap={{ scale: 0.92 }}
+              transition={TACTILE_SPRING}
+              onClick={() => {
+                setSearchOpen(false);
+                setLangMenuOpen((prev) => !prev);
+              }}
+              aria-label="Change Language"
+              aria-expanded={langMenuOpen}
+              className={cn(
+                "inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-extrabold uppercase tracking-wider border transition-colors whitespace-nowrap",
+                langMenuOpen
+                  ? "bg-gradient-to-b from-[#E8C574] to-[#C2933E] text-[#231409] border-white/25"
+                  : isLight
+                  ? "bg-stone-200/85 border-stone-300 text-stone-900"
+                  : "bg-[#D7B363]/16 border-white/25 text-[#F5E2B8]"
+              )}
+            >
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.1"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className="w-3.5 h-3.5 shrink-0"
               >
-                <span>{currentLang.code.toUpperCase()}</span>
-                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" className="shrink-0">
-                  <path d="m7 10 5 5 5-5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                </svg>
-              </button>
-
-              <button
-                ref={tableTrigger}
-                type="button"
-                aria-label="Select table"
-                onClick={() => setMode("table")}
-                className="flex min-w-0 flex-1 items-center justify-center gap-2 text-center"
+                <circle cx="12" cy="12" r="10" />
+                <path d="M2 12h20" />
+                <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
+              </svg>
+              <span>{currentLangObj?.code?.toUpperCase() || lang.toUpperCase()}</span>
+              <motion.svg
+                animate={{ rotate: langMenuOpen ? 180 : 0 }}
+                transition={APPLE_SPRING}
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.4"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className="w-3 h-3 opacity-80"
               >
-                <span className={cn("hidden shrink-0 text-xs font-bold", goldColor, "min-[360px]:inline")}>
-                  LE 14
-                </span>
-                <span className="hidden h-3.5 w-px shrink-0 bg-white/15 min-[360px]:block" />
-                <span className={cn("min-w-0 truncate text-xs font-bold", textColor)}>
-                  {table ? displayTable : prompt}
-                </span>
-              </button>
+                <path d="M6 9l6 6 6-6" />
+              </motion.svg>
+            </motion.button>
 
-              {onToggleMusic && (
-                <button
+            {/* Live Order / Cart Status Pill */}
+            <AnimatePresence mode="popLayout">
+              {liveOrder ? (
+                <motion.button
+                  key="live-pill"
                   type="button"
-                  aria-label={musicPlaying ? "Pause music" : "Play music"}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onToggleMusic();
+                  initial={{ opacity: 0, scale: 0.8 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  exit={{ opacity: 0, scale: 0.8 }}
+                  transition={APPLE_SPRING}
+                  onClick={() => {
+                    if (ticketTorn) onShowTicket?.();
                   }}
                   className={cn(
-                    "size-9 rounded-full flex items-center justify-center transition-colors active:scale-90",
-                    musicPlaying
-                      ? "bg-gradient-to-b from-[#D7B363] to-[#B8903D] text-[#09090A] shadow-[0_6px_18px_rgba(200,162,82,0.3)]"
-                      : "bg-white/5 border border-white/10"
+                    "px-2.5 py-1 rounded-full text-[10px] font-extrabold whitespace-nowrap flex items-center gap-1.5",
+                    liveOrder.status === "confirmed"
+                      ? "bg-white/[0.06] text-current border border-current/15"
+                      : "bg-white/[0.06] text-current border border-current/15"
                   )}
                 >
-                  {musicPlaying ? (
-                    <svg viewBox="0 0 24 24" fill="currentColor" className="w-4 h-4">
-                      <rect x="6" y="5" width="4" height="14" rx="1.2" />
-                      <rect x="14" y="5" width="4" height="14" rx="1.2" />
-                    </svg>
-                  ) : (
-                    <svg viewBox="0 0 24 24" fill="currentColor" className="w-4 h-4 translate-x-[1px]">
-                      <path d="M8 5.5v13l11-6.5z" />
-                    </svg>
-                  )}
-                </button>
-              )}
-
-              <IslandIconButton
-                ref={searchTrigger}
-                aria-label="Search"
-                onClick={() => setMode("search")}
-              >
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
-                  <circle cx="11" cy="11" r="7" stroke="currentColor" strokeWidth="2" />
-                  <path d="m21 21-4.3-4.3" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-                </svg>
-              </IslandIconButton>
-            </div>
-          )}
-
-          {mode === "language" && (
-            <nav className="flex items-center gap-1.5 px-1.5">
-              <div className="grid min-w-0 flex-1 grid-cols-2 gap-1.5">
-                {LANGUAGES.map((l) => {
-                  const active = l.code === lang;
-                  return (
-                    <button
-                      key={l.code}
-                      type="button"
-                      aria-pressed={active}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onChangeLang?.(l.code);
-                        close();
-                      }}
-                      className={cn(
-                        "inline-flex h-9 min-w-0 items-center justify-center gap-1.5 rounded-full border px-2 text-xs font-bold transition-colors",
-                        active
-                          ? "border-[#ffe1ae] bg-[linear-gradient(145deg,#ffebca,#eabb84)] text-[#342113] shadow-sm"
-                          : "border-white/10 text-ivory hover:bg-white/5"
-                      )}
-                    >
-                      {l.label}
-                      {active && (
-                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none">
-                          <path d="m5 12 4 4L19 6" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
-                        </svg>
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
-              <IslandIconButton aria-label="Close" onClick={close}>
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none">
-                  <path d="M6 6l12 12M18 6 6 18" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-                </svg>
-              </IslandIconButton>
-            </nav>
-          )}
-          {mode === "table" && (
-            <div className="flex items-center gap-1.5 px-1.5">
-              <div className="snap-row flex min-w-0 flex-1 gap-1.5 overflow-x-auto [&::-webkit-scrollbar]:hidden">
-                {Array.from({ length: TABLE_COUNT }, (_, i) => i + 1).map((n) => (
-                  <button
-                    key={n}
-                    type="button"
-                    aria-pressed={table === n}
-                    onClick={() => {
-                      onSelectTable?.(n);
-                      close();
-                    }}
-                    className={cn(
-                      "snap-start flex h-9 w-9 shrink-0 items-center justify-center rounded-full border text-xs font-bold tabular-nums transition-colors",
-                      table === n
-                        ? "border-gold bg-gold text-obsidian"
-                        : "border-white/10 text-ivory hover:bg-white/5"
-                    )}
+                  <svg
+                    aria-hidden="true"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.7"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    className="w-4 h-4"
                   >
-                    {n}
-                  </button>
-                ))}
-              </div>
-              <IslandIconButton aria-label="Close" onClick={close}>
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none">
-                  <path d="M6 6l12 12M18 6 6 18" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-                </svg>
-              </IslandIconButton>
-            </div>
-          )}
+                    {liveOrder.status === "confirmed" ? (
+                      <path d="m5 12 4 4L19 6" />
+                    ) : (
+                      <>
+                        <circle cx="12" cy="12" r="8.5" />
+                        <path d="M12 7v5l3 2" />
+                      </>
+                    )}
+                  </svg>
+                </motion.button>
+              ) : draftCount > 0 ? (
+                <motion.span
+                  key="draft-pill"
+                  initial={{ opacity: 0, scale: 0.8 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  exit={{ opacity: 0, scale: 0.8 }}
+                  transition={APPLE_SPRING}
+                  className="px-2 py-1 rounded-full text-[10px] font-extrabold bg-[#D7B363]/20 text-[#F5F2EB] border border-white/25 tabular-nums whitespace-nowrap"
+                >
+                  <NumberFlow value={draftCount} />
+                </motion.span>
+              ) : null}
+            </AnimatePresence>
+          </div>
 
-          {mode === "search" && (
-            <form
-              onSubmit={(e) => e.preventDefault()}
-              className="flex items-center gap-1.5 px-1.5"
+          {/* Right: Search Toggle */}
+          <IslandIconButton
+            isLight={isLight}
+            active={searchOpen || Boolean(searchQuery)}
+            ariaLabel="Search menu"
+            onClick={() => {
+              setLangMenuOpen(false);
+              if (searchOpen && searchQuery) {
+                handleSearchUpdate("");
+              }
+              setSearchOpen((prev) => !prev);
+            }}
+          >
+            {searchOpen ? (
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.3"
+                strokeLinecap="round"
+                className="w-3.5 h-3.5"
+              >
+                <path d="M18 6L6 18M6 6l12 12" />
+              </svg>
+            ) : (
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className="w-3.5 h-3.5"
+              >
+                <circle cx="11" cy="11" r="7" />
+                <path d="M20 20l-3.5-3.5" />
+              </svg>
+            )}
+          </IslandIconButton>
+        </div>
+
+        {/* Morphing Language Switcher Drawer */}
+        <AnimatePresence initial={false}>
+          {langMenuOpen && (
+            <motion.div
+              key="island-lang-drawer"
+              initial={{ opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: "auto" }}
+              exit={{ opacity: 0, height: 0 }}
+              transition={APPLE_SPRING}
+              className="overflow-hidden"
             >
-              <div className="flex h-9 min-w-0 flex-1 items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" className="shrink-0">
-                  <circle cx="11" cy="11" r="7" stroke="currentColor" strokeWidth="2" />
-                  <path d="m21 21-4.3-4.3" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-                </svg>
+              <div className="px-3 pb-3 pt-1.5 border-t border-current/10">
+                <div className="grid grid-cols-4 gap-1.5">
+                  {langList.map((item) => {
+                    const active = item.code === lang;
+                    const displayLabel =
+                      item.nativeName ||
+                      item.label ||
+                      item.name ||
+                      item.code.toUpperCase();
+                    return (
+                      <motion.button
+                        key={item.code}
+                        type="button"
+                        whileTap={{ scale: 0.93 }}
+                        transition={TACTILE_SPRING}
+                        onClick={() => handleLangPick(item.code)}
+                        className={cn(
+                          "relative py-2 px-1.5 rounded-2xl text-xs font-extrabold text-center transition-colors",
+                          active
+                            ? "text-[#231409]"
+                            : isLight
+                            ? "text-stone-700 hover:bg-stone-200/70"
+                            : "text-[#E5D7BF] hover:bg-white/[0.07]"
+                        )}
+                      >
+                        {active && (
+                          <motion.span
+                            layoutId="le14-island-active-lang"
+                            transition={APPLE_SPRING}
+                            className="absolute inset-0 rounded-2xl bg-gradient-to-b from-[#E8C574] to-[#C2933E] shadow-[0_4px_14px_rgba(200,162,82,0.35)]"
+                          />
+                        )}
+                        <span className="relative z-10 block truncate">
+                          {displayLabel}
+                        </span>
+                      </motion.button>
+                    );
+                  })}
+                </div>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* Morphing Search Bar Drawer */}
+        <AnimatePresence initial={false}>
+          {searchOpen && (
+            <motion.div
+              key="island-search-drawer"
+              initial={{ opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: "auto" }}
+              exit={{ opacity: 0, height: 0 }}
+              transition={APPLE_SPRING}
+              className="overflow-hidden"
+            >
+              <div className="px-3 pb-3 pt-1.5 border-t border-current/10 flex items-center gap-2">
                 <input
-                  ref={searchInput}
-                  value={search}
-                  onChange={(e) => onSearch(e.target.value)}
-                  placeholder={t.searchPlaceholder || "ابحث في القائمة..."}
+                  ref={searchInputRef}
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => handleSearchUpdate(e.target.value)}
+                  placeholder={
+                    SEARCH_PLACEHOLDER[lang] || SEARCH_PLACEHOLDER.ar
+                  }
                   className={cn(
-                    "h-full min-w-0 flex-1 bg-transparent text-sm font-bold",
-                    textColor,
-                    "outline-none placeholder:text-muted placeholder:font-medium"
+                    "w-full px-3.5 py-2 rounded-xl text-xs font-semibold outline-none border transition-colors",
+                    isLight
+                      ? "bg-stone-100 border-stone-300 text-stone-900 placeholder:text-stone-400 focus:border-[#C2933E]"
+                      : "bg-white/[0.06] border-white/12 text-[#F5F1E8] placeholder:text-stone-500 focus:border-white/25"
                   )}
                 />
-                {search && (
+                {searchQuery && (
                   <button
                     type="button"
-                    onClick={() => onSearch("")}
-                    className="shrink-0 text-muted"
-                    aria-label="Clear search"
+                    onClick={() => handleSearchUpdate("")}
+                    className="text-[11px] font-bold text-[#F5F2EB] px-2 py-1 shrink-0"
                   >
-                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none">
-                      <path d="M6 6l12 12M18 6 6 18" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                    </svg>
+                    ✕
                   </button>
                 )}
               </div>
-              <IslandIconButton aria-label="Close search" onClick={close}>
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none">
-                  <path d="M19 12H5m6 6-6-6 6-6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                </svg>
-              </IslandIconButton>
-            </form>
+            </motion.div>
           )}
-        </div>
-      </div>
+        </AnimatePresence>
+      </motion.div>
     </div>
   );
 }

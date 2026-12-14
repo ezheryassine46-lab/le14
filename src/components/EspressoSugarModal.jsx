@@ -304,7 +304,7 @@ export default function EspressoSugarModal({
         dir={isRtl ? "rtl" : "ltr"}
         onClick={(e) => e.stopPropagation()}
         className={cn(
-          "w-full max-w-sm rounded-3xl border border-[#C8A252]/55 p-5 shadow-[0_28px_70px_rgba(0,0,0,0.85)] will-change-transform",
+          "w-full max-w-sm rounded-3xl border border-white/25 p-5 shadow-[0_28px_70px_rgba(0,0,0,0.85)] will-change-transform",
           isLight
             ? "bg-[#FAF7F2] text-stone-900"
             : "bg-[#141312] text-[#F5F1E8]"
@@ -312,7 +312,7 @@ export default function EspressoSugarModal({
       >
         <div className="flex items-center justify-between mb-2">
           <div>
-            <span className="text-[11px] font-bold text-[#C8A252] uppercase tracking-wider">
+            <span className="text-[11px] font-bold text-[#F5F2EB] uppercase tracking-wider">
               {displayName}
             </span>
             <h3 className="text-lg font-extrabold">{t.sugarPromptTitle}</h3>
@@ -359,7 +359,7 @@ export default function EspressoSugarModal({
           </div>
 
           <div className="relative z-10 mt-2 flex items-center gap-2">
-            <span className="text-2xl font-extrabold text-[#C8A252] tabular-nums">
+            <span className="text-2xl font-extrabold text-[#F5F2EB] tabular-nums">
               {sugarAmount}
             </span>
             <span className="text-xs font-bold text-[#9C9386]">
@@ -380,9 +380,9 @@ export default function EspressoSugarModal({
                 className={cn(
                   "py-2.5 rounded-xl text-sm font-extrabold border tabular-nums transition-all active:scale-95",
                   active
-                    ? "bg-[#C8A252] text-[#09090A] border-[#C8A252] shadow-md"
+                    ? "bg-[#C8A252] text-[#09090A] border-white/25 shadow-md"
                     : isLight
-                    ? "bg-white border-stone-200 text-stone-700 hover:border-[#C8A252]"
+                    ? "bg-white border-stone-200 text-stone-700 hover:border-white/25"
                     : "bg-[#09090A] border-white/[0.08] text-[#9C9386] hover:text-[#F5F1E8]"
                 )}
               >
@@ -408,11 +408,11 @@ export default function EspressoSugarModal({
           className={cn(
             "w-full py-3 rounded-2xl border text-sm font-extrabold flex items-center justify-center gap-2 active:scale-[0.98] transition-all",
             isLight
-              ? "bg-white border-stone-300 text-stone-900 hover:border-[#C8A252]"
-              : "bg-white/[0.04] border-white/[0.14] text-[#F5F1E8] hover:border-[#C8A252]"
+              ? "bg-white border-stone-300 text-stone-900 hover:border-white/25"
+              : "bg-white/[0.04] border-white/[0.14] text-[#F5F1E8] hover:border-white/25"
           )}
         >
-          <span className="w-6 h-6 rounded-full bg-[#C8A252]/20 text-[#C8A252] font-extrabold text-xs flex items-center justify-center tabular-nums">
+          <span className="w-6 h-6 rounded-full bg-[#C8A252]/20 text-[#F5F2EB] font-extrabold text-xs flex items-center justify-center tabular-nums">
             0
           </span>
           <span>{t.zeroSugarInstantBtn}</span>

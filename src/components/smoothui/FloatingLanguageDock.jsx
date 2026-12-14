@@ -42,7 +42,7 @@ export default function FloatingLanguageDock({
           open ? "w-[104px] rounded-[22px] p-1.5" : "w-10 rounded-full p-1",
           isLight
             ? "bg-[#FAF7F2]/92 border-stone-300/90 text-stone-900"
-            : "bg-[#11100E]/92 border-[#C8A252]/40 text-[#F5F1E8]"
+            : "bg-[#11100E]/92 border-white/25 text-[#F5F1E8]"
         )}
       >
         {!open ? (

@@ -1,5 +1,6 @@
-import { initializeApp } from 'firebase/app';
-import { getDatabase } from 'firebase/database';
+import { db } from "../services/menuService";
+import { initializeApp, getApps } from "firebase/app";
+
 
 const firebaseConfig = {
   apiKey: 'AIzaSyAcRW0IXK1kDnUtqdaiwY3T-y3RbubdY-k',
@@ -11,5 +12,5 @@ const firebaseConfig = {
   appId: '1:734248805048:web:0acc27a05352c5cbab8a4d',
 };
 
-const app = initializeApp(firebaseConfig);
-export const db = getDatabase(app);
+const app = (getApps().length ? getApps()[0] : initializeApp(firebaseConfig));
+export 

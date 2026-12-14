@@ -15,7 +15,7 @@ export default function ProductVisual({ item, variant = "grid" }) {
     if (isAtayCutout) {
         return (
             <div
-                className={`relative ${boxClass} rounded-2xl bg-gradient-to-b from-[#1A1713]/90 to-[#0C0C0D]/90 backdrop-blur-md border border-white/[0.08] group-hover:border-[#C8A252]/50 flex items-center justify-center overflow-hidden transition-all duration-500`}
+                className={`relative ${boxClass} rounded-2xl bg-gradient-to-b from-[#1A1713]/90 to-[#0C0C0D]/90 backdrop-blur-md border border-white/[0.08] group-hover:border-white/25 flex items-center justify-center overflow-hidden transition-all duration-500`}
             >
                 <div className="absolute w-24 h-24 rounded-full bg-[#C8A252]/20 blur-2xl group-hover:bg-[#C8A252]/35 transition-all duration-500 pointer-events-none" />
                 <img
@@ -35,7 +35,7 @@ export default function ProductVisual({ item, variant = "grid" }) {
     if (hasPhoto) {
         return (
             <div
-                className={`relative ${boxClass} rounded-2xl overflow-hidden bg-[#151413] border border-white/[0.08] group-hover:border-[#C8A252]/50 shadow-[0_14px_34px_rgba(0,0,0,0.85)] transition-all duration-500`}
+                className={`relative ${boxClass} rounded-2xl overflow-hidden bg-[#151413] border border-white/[0.08] group-hover:border-white/25 shadow-[0_14px_34px_rgba(0,0,0,0.85)] transition-all duration-500`}
             >
                 <img
                     src={item.imageUrl}
@@ -53,7 +53,7 @@ export default function ProductVisual({ item, variant = "grid" }) {
 
     return (
         <div
-            className={`relative ${boxClass} rounded-2xl bg-gradient-to-b from-[#191714]/90 via-[#121110]/90 to-[#0C0C0D]/90 backdrop-blur-md border border-[#C8A252]/25 group-hover:border-[#C8A252]/60 flex flex-col items-center justify-center overflow-hidden shadow-[0_14px_30px_rgba(0,0,0,0.8)] transition-all duration-500`}
+            className={`relative ${boxClass} rounded-2xl bg-gradient-to-b from-[#191714]/90 via-[#121110]/90 to-[#0C0C0D]/90 backdrop-blur-md border border-white/25 group-hover:border-white/25 flex flex-col items-center justify-center overflow-hidden shadow-[0_14px_30px_rgba(0,0,0,0.8)] transition-all duration-500`}
         >
             <div className="absolute w-20 h-20 rounded-full bg-[#C8A252]/10 group-hover:bg-[#C8A252]/25 blur-2xl transition-all duration-500 pointer-events-none" />
             <svg
@@ -78,7 +78,7 @@ export default function ProductVisual({ item, variant = "grid" }) {
                 )}
             </svg>
             {variant !== "sheet" && (
-                <span className="text-[10px] tracking-[0.22em] text-[#C8A252]/60 uppercase mt-2">
+                <span className="text-[10px] tracking-[0.22em] text-[#F5F2EB]/60 uppercase mt-2">
                     LE 14
                 </span>
             )}

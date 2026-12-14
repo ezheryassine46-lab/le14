@@ -7,3 +7,39 @@ dist
 menuService - Copy.js
 .env
 .env.local
+
+# LE14 Security
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*service-account*.json
+*firebase-adminsdk*.json
+credentials.json
+secrets.json
+
+# Dependencies and build
+node_modules/
+dist/
+.vite/
+.vercel/
+
+# Backups and AI debug files
+backup*/
+LE14_*BACKUP*
+LE14_ARCHIVE*
+LE14_QUARANTINE*
+LE14_*.txt
+ADMIN_*.txt
+CHATGPT_*.txt
+KOKONUT_*.txt
+UI_FIX.txt
+le14-*.mjs
+le14-*.ps1
+*.bak
+*.backup
+*.log
+*.exe
+*.winmd
+

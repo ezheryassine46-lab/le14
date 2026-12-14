@@ -129,7 +129,7 @@ export default function QuickOrderSheet({
           transition: dragY > 0 ? "none" : "transform 280ms cubic-bezier(0.22, 1, 0.36, 1)"
         }}
         className={cn(
-          "w-full max-w-md max-h-[88vh] flex flex-col rounded-t-3xl border-t border-[#C8A252]/45 shadow-2xl",
+          "w-full max-w-md max-h-[88vh] flex flex-col rounded-t-3xl border-t border-white/25 shadow-2xl",
           isLight
             ? "bg-[#FAF7F2] text-stone-900"
             : "bg-[#141312] text-[#F5F1E8]"
@@ -149,7 +149,7 @@ export default function QuickOrderSheet({
             </div>
 
             <div className="flex-1 min-w-0">
-              <span className="text-xs font-semibold text-[#C8A252] block">
+              <span className="text-xs font-semibold text-[#F5F2EB] block">
                 {displayCat}
               </span>
               <h3 className="text-lg font-extrabold mt-0.5 truncate">{displayName}</h3>
@@ -157,7 +157,7 @@ export default function QuickOrderSheet({
                 <PriceFlow
                   value={totalPrice}
                   suffix={t.currency}
-                  className="font-extrabold text-sm text-[#C8A252]"
+                  className="font-extrabold text-sm text-[#F5F2EB]"
                 />
                 <span>•</span>
                 <span>{displayTable}</span>
@@ -190,14 +190,14 @@ export default function QuickOrderSheet({
                       className={cn(
                         "py-2.5 px-3 rounded-xl text-xs font-bold border transition-all active:scale-95 flex items-center justify-between",
                         active
-                          ? "bg-[#C8A252]/20 border-[#C8A252]"
+                          ? "bg-[#C8A252]/20 border-white/25"
                           : isLight
                           ? "bg-white border-stone-200 text-stone-600"
                           : "bg-white/[0.03] border-white/[0.08] text-[#9C9386]"
                       )}
                     >
                       <span>{opt.label}</span>
-                      <span className="text-[#C8A252] tabular-nums">
+                      <span className="text-[#F5F2EB] tabular-nums">
                         {opt.price} {t.currency}
                       </span>
                     </button>
@@ -221,7 +221,7 @@ export default function QuickOrderSheet({
                       className={cn(
                         "py-2 px-1.5 rounded-xl text-xs border text-center transition-all active:scale-95",
                         active
-                          ? "bg-[#C8A252] text-[#09090A] border-[#C8A252] font-extrabold"
+                          ? "bg-[#C8A252] text-[#09090A] border-white/25 font-extrabold"
                           : isLight
                           ? "bg-white border-stone-200 text-stone-600"
                           : "bg-white/[0.03] border-white/[0.08] text-[#9C9386]"
@@ -248,7 +248,7 @@ export default function QuickOrderSheet({
                     className={cn(
                       "px-3 py-1.5 rounded-full text-xs border transition-all active:scale-95",
                       active
-                        ? "bg-[#C8A252]/20 border-[#C8A252] text-[#C8A252] font-bold"
+                        ? "bg-[#C8A252]/20 border-white/25 text-[#F5F2EB] font-bold"
                         : isLight
                         ? "bg-white border-stone-200 text-stone-600"
                         : "bg-white/[0.03] border-white/[0.08] text-[#9C9386]"
@@ -265,7 +265,7 @@ export default function QuickOrderSheet({
               onChange={(e) => setCustomNote(e.target.value)}
               placeholder={t.notePlaceholder}
               className={cn(
-                "w-full px-3.5 py-2.5 rounded-xl border text-xs outline-none focus:border-[#C8A252]",
+                "w-full px-3.5 py-2.5 rounded-xl border text-xs outline-none focus:border-white/25",
                 isLight
                   ? "bg-white border-stone-200 text-stone-900 placeholder:text-stone-400"
                   : "bg-[#09090A] border-white/[0.1] text-[#F5F1E8] placeholder:text-[#9C9386]/60"
@@ -284,7 +284,7 @@ export default function QuickOrderSheet({
               <button
                 type="button"
                 onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-                className="w-8 h-8 rounded-full border border-[#C8A252]/50 text-[#C8A252] font-bold flex items-center justify-center active:scale-90"
+                className="w-8 h-8 rounded-full border border-white/25 text-[#F5F2EB] font-bold flex items-center justify-center active:scale-90"
               >
                 −
               </button>

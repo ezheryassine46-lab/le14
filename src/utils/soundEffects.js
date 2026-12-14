@@ -1,6 +1,8 @@
 const SOUND_URLS = {
+  airport: "/sounds/airport-announcement.mp3",
+  printer: "/sounds/printer.mp3",
   click: "https://www.myinstants.com/media/sounds/tf2-button-click.mp3",
-  done: "https://www.myinstants.com/media/sounds/apple-pay-original.mp3",
+  done: "/sounds/apple-pay.mp3",
   error: "https://www.myinstants.com/media/sounds/error-notification.mp3"
 };
 
@@ -91,31 +93,55 @@ function playSound(key, playbackRate = 1) {
 }
 
 // Unlocks HTML5 Audio elements on first iOS Safari tap so async Firebase events can play sound
+
+let doneBuffer = null;
+let doneLoading = null;
+
+function preloadApplePay(ctx) {
+  if (!ctx || doneBuffer || doneLoading) return;
+
+  doneLoading = fetch("/sounds/apple-pay.mp3")
+    .then(response => {
+      if (!response.ok)
+        throw new Error("Apple Pay download failed");
+      return response.arrayBuffer();
+    })
+    .then(data => ctx.decodeAudioData(data))
+    .then(buffer => {
+      doneBuffer = buffer;
+    })
+    .catch(error => {
+      console.warn("[APPLE PAY PRELOAD]",error);
+    })
+    .finally(() => {
+      doneLoading = null;
+    });
+}
+
 export function unlockAudio() {
-  getAudioContext();
+  const ctx = getAudioContext();
+  preloadApplePay(ctx);
+
   if (iosUnlocked) return;
   iosUnlocked = true;
 
-  Object.keys(SOUND_URLS).forEach((key) => {
+  Object.keys(SOUND_URLS).forEach(key => {
+    if (key === "done") return;
+
     const audio = getPreloadedAudio(key);
-    if (!audio) return;
-    try {
-      audio.muted = true;
-      const p = audio.play();
-      if (p && typeof p.then === "function") {
-        p.then(() => {
-          audio.pause();
-          audio.currentTime = 0;
-          audio.muted = false;
-        }).catch(() => {
-          audio.muted = false;
-          iosUnlocked = false;
-        });
+    if (!audio || !audio.paused) return;
+
+    audio.muted = true;
+    audio.volume = 0;
+
+    audio.play().then(() => {
+      if (audio.muted) {
+        audio.pause();
+        audio.currentTime = 0;
       }
-    } catch {
-      audio.muted = false;
+    }).catch(() => {
       iosUnlocked = false;
-    }
+    });
   });
 }
 
@@ -131,9 +157,37 @@ export function playSendOrder() {
   playSound("click", 0.95);
 }
 
+
 export function playOrderAccepted() {
-  playSound("done", 1);
+  const ctx = getAudioContext();
+
+  if (ctx && doneBuffer && ctx.state === "running") {
+    try {
+      const source = ctx.createBufferSource();
+      const gain = ctx.createGain();
+
+      source.buffer = doneBuffer;
+      gain.gain.value = 0.95;
+
+      source.connect(gain);
+      gain.connect(ctx.destination);
+
+      source.start(0);
+
+      source.onended = () => {
+        source.disconnect();
+        gain.disconnect();
+      };
+
+      return;
+    } catch(error) {
+      console.warn("[APPLE PAY]",error);
+    }
+  }
+
+  playSound("done",1);
 }
+
 
 export function playOrderRefused() {
   playSound("error", 1);
@@ -141,4 +195,13 @@ export function playOrderRefused() {
 
 export function playErrorSound() {
   playSound("error", 1);
+}
+
+export function getPrinterAudio() {
+  return getPreloadedAudio("printer");
+}
+
+
+export function playBarmanAnnouncement() {
+  playSound("airport", 1);
 }

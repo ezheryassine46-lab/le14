@@ -1,43 +1,99 @@
-<!doctype html>
-<html lang="ar" class="dark">
+﻿<!doctype html>
+<html lang="ar" dir="rtl">
   <head>
     <meta charset="UTF-8" />
-    <meta
-      name="viewport"
-      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
-    />
-    <meta name="theme-color" content="#09090a" />
-    <meta name="mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <meta name="apple-mobile-web-app-title" content="Café Le 14" />
-    
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
     <title>Café Le 14 • Salon de Thé & Lounge</title>
-    <meta name="description" content="Café Le 14 • Salon de Thé & Lounge — Carte interactive et commande à table." />
-    <meta property="og:title" content="Café Le 14 • Salon de Thé & Lounge" />
-    <meta property="og:description" content="Carte interactive et commande à table — Café Le 14, Maroc" />
-    <meta property="og:type" content="website" />
-    <meta property="og:locale" content="ar_MA" />
-    <link rel="canonical" href="https://cafe-le-14.vercel.app/" />
 
-    <!-- Inline Gold Crest Favicon (Zero 404 / broken icon) -->
-    <link
-      rel="icon"
-      type="image/svg+xml"
-      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%2309090a'/%3E%3Crect x='3' y='3' width='58' height='58' rx='14' fill='none' stroke='%23c8a252' stroke-opacity='0.55' stroke-width='2'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-family='Georgia,serif' font-weight='bold' font-size='26' fill='%23c8a252'%3E14%3C/text%3E%3C/svg%3E"
-    />
-
-    <!-- Luxury Serif + Clean Arabic & Latin Fonts -->
+    <!-- Luxury Modern Typography: Alexandria (Arabic) + Plus Jakarta Sans + Cormorant Garamond -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800;900&family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Alexandria:wght@400;500;600;700;800&family=Cormorant+Garamond:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
       rel="stylesheet"
     />
-  </head>
 
-  <body style="margin: 0; background-color: #09090a; color: #f5f1e8;">
+    <style>
+      :root {
+        --font-sans: "Alexandria", "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+        --font-luxury: "Cormorant Garamond", "Alexandria", serif;
+      }
+
+      html,
+      body,
+      button,
+      input,
+      select,
+      textarea {
+        font-family: var(--font-sans) !important;
+        touch-action: manipulation;
+        -webkit-text-size-adjust: 100%;
+        overscroll-behavior-y: none;
+        -webkit-font-smoothing: antialiased;
+      }
+
+      .font-luxury {
+        font-family: var(--font-luxury) !important;
+        letter-spacing: 0.03em;
+      }
+
+      /* iOS 26 Liquid Glass Material (GPU-lightweight for Safari 120Hz) */
+      .le14-liquid-surface {
+        background: linear-gradient(
+          165deg,
+          rgba(28, 22, 17, 0.78) 0%,
+          rgba(14, 11, 9, 0.86) 100%
+        );
+        -webkit-backdrop-filter: blur(22px) saturate(175%);
+        backdrop-filter: blur(22px) saturate(175%);
+        border: 1px solid rgba(215, 179, 99, 0.26);
+        box-shadow:
+          0 24px 54px rgba(0, 0, 0, 0.78),
+          inset 0 1px 0 rgba(255, 248, 232, 0.22),
+          inset 0 -1px 0 rgba(215, 179, 99, 0.1);
+      }
+
+      [data-theme="light"] .le14-liquid-surface {
+        background: linear-gradient(
+          165deg,
+          rgba(255, 252, 246, 0.86) 0%,
+          rgba(246, 240, 229, 0.92) 100%
+        );
+        border: 1px solid rgba(184, 142, 62, 0.32);
+        box-shadow:
+          0 20px 44px rgba(35, 22, 10, 0.18),
+          inset 0 1px 0 rgba(255, 255, 255, 0.9);
+      }
+
+      .le14-liquid-row {
+        background: linear-gradient(
+          145deg,
+          rgba(255, 255, 255, 0.07) 0%,
+          rgba(255, 255, 255, 0.025) 100%
+        );
+        border: 1px solid rgba(255, 248, 232, 0.11);
+        box-shadow:
+          0 6px 18px rgba(0, 0, 0, 0.28),
+          inset 0 1px 0 rgba(255, 255, 255, 0.14);
+      }
+
+      [data-theme="light"] .le14-liquid-row {
+        background: linear-gradient(
+          145deg,
+          rgba(255, 255, 255, 0.82) 0%,
+          rgba(250, 245, 236, 0.68) 100%
+        );
+        border: 1px solid rgba(184, 142, 62, 0.2);
+        box-shadow:
+          0 4px 12px rgba(35, 22, 10, 0.07),
+          inset 0 1px 0 rgba(255, 255, 255, 0.95);
+      }
+    </style>
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%2309090A'/%3E%3Ccircle cx='32' cy='32' r='27' fill='none' stroke='%23D7B363' stroke-width='2.5'/%3E%3Ctext x='32' y='39' text-anchor='middle' font-family='Georgia,serif' font-weight='bold' font-size='22' fill='%23E8C574'%3E14%3C/text%3E%3C/svg%3E" />
+</head>
+  <body>
     <div id="root"></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>
+

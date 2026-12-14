@@ -101,7 +101,7 @@ export default function SocialSelector({ className = "" }) {
         href={selected.url}
         target="_blank"
         rel="noopener noreferrer"
-        className="inline-block text-xs text-[#9C9386] hover:text-[#C8A252] transition-colors"
+        className="inline-block text-xs text-[#9C9386] hover:text-[#F5F2EB] transition-colors"
       >
         <span className="font-luxury text-base font-bold text-[#F5F1E8] block">
           {selected.handle}

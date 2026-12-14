@@ -107,7 +107,7 @@ export default function GooeyPopover({
             "transform 360ms cubic-bezier(0.22, 1.25, 0.36, 1), opacity 200ms ease"
         }}
         className={cn(
-          "absolute left-0 z-30 h-11 w-[178px] px-1.5 rounded-2xl border border-[#C8A252]/40 shadow-[0_14px_30px_rgba(0,0,0,0.65)] flex items-center justify-between gap-1.5",
+          "absolute left-0 z-30 h-11 w-[178px] px-1.5 rounded-2xl border border-white/25 shadow-[0_14px_30px_rgba(0,0,0,0.65)] flex items-center justify-between gap-1.5",
           open ? "pointer-events-auto" : "pointer-events-none"
         )}
       >
